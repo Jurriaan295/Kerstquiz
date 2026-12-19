@@ -168,10 +168,11 @@
     try { if (m.elm) { m.elm.pause(); m.elm.removeAttribute('src'); m.elm.load(); } } catch (e) {}
     clearInterval(m.poll);
   }
-  function buildMedia(q, onEnd) {
+  function buildMedia(q, onEnd, onStart) {
     const m = q.media; if (!m || !m.kind) return null;
     const box = el('div', { class: 'media' });
     const ended = () => { if (S.media && !S.media.done) { S.media.done = true; onEnd && onEnd(); } };
+    const started = () => { if (S.media && !S.media.started) { S.media.started = true; onStart && onStart(); } };
     const st = Number(m.start) || 0, en = Number(m.end) || 0;
     if (m.kind === 'image') { box.append(el('img', { src: m.src, alt: '' })); S.media = { done: true }; return box; }
     if (m.kind === 'audio' || m.kind === 'video') {
@@ -181,6 +182,7 @@
       elm.addEventListener('loadedmetadata', () => { try { elm.currentTime = st; } catch (e) {} elm.play().catch(() => toast('Druk op OK om het geluid te starten')); });
       elm.addEventListener('timeupdate', () => { if (en && elm.currentTime >= en) { elm.pause(); ended(); } });
       elm.addEventListener('ended', ended);
+      elm.addEventListener('playing', started);
       elm.addEventListener('error', () => { toast('Kon media niet laden: ' + m.src); ended(); });
       if (m.kind === 'video' && !m.hide) box.append(elm);
       else { box.append(el('div', { class: 'ytwrap' }, el('div', { class: 'cover' }, el('span', {}, '🎵'))), elm); elm.style.display = 'none'; }
@@ -198,10 +200,11 @@
         const vars = { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, start: Math.floor(st), iv_load_policy: 3, disablekb: 1, fs: 0 };
         if (en) vars.end = Math.ceil(en);
         state.yt = new YT.Player(holder, {
+          host: 'https://www.youtube-nocookie.com',
           videoId: id, playerVars: vars,
           events: {
             onReady: e => { e.target.setVolume(100); e.target.playVideo(); },
-            onStateChange: e => { if (e.data === YT.PlayerState.ENDED) ended(); },
+            onStateChange: e => { if (e.data === YT.PlayerState.PLAYING) started(); if (e.data === YT.PlayerState.ENDED) ended(); },
             onError: () => { toast('YouTube-fragment kan niet afspelen (' + id + ')'); ended(); }
           }
         });
@@ -276,7 +279,10 @@
     const opts = KQ.options(q);
     const timerEl = el('div', { class: 'timer' }, '…');
     const answeredEl = el('div', { class: 'answered' }, el('b', { id: 'acount' }, '0'), 'antwoorden');
-    const mediaBox = buildMedia(q, () => { if (q.mediaFirst && !S.open && S.phase === 'question') openAnswers(); });
+    const mediaBox = buildMedia(q, () => { if (q.mediaFirst && !S.open && S.phase === 'question') openAnswers(); }, () => {
+      // fragment speelt echt (na eventuele reclame): pas dan de tijd laten lopen
+      if (!q.mediaFirst && S.phase === 'question' && !S.open) { clearTimeout(S.openDelay); S.openDelay = setTimeout(openAnswers, Math.max(0, 3000 - (Date.now() - S.shownAt))); }
+    });
     const ans = el('div', { class: 'answers' }, opts.map((o, i) =>
       el('div', { class: 'ans', style: 'background:' + KQ.COLORS[i] + (q.mediaFirst ? ';opacity:.25' : ''), id: 'ans' + i }, el('span', { class: 'sym' }, KQ.SYMBOLS[i]), el('span', {}, o))));
     const autoLbl = el('span', { class: 'hint', id: 'autolbl' });
@@ -297,13 +303,16 @@
     stopMedia(); clearTimers();
     S.qi = i; S.phase = 'question'; S.open = false; S.answers = new Map();
     const q = S.quiz.questions[i];
+    S.shownAt = Date.now();
     renderQuestion(); broadcast(); save();
-    if (!q.mediaFirst) S.openDelay = setTimeout(openAnswers, 3000);
+    const playable = q.media && ['youtube', 'audio', 'video'].includes(q.media.kind);
+    if (!q.mediaFirst && !playable) S.openDelay = setTimeout(openAnswers, 3000);
+    else if (!q.mediaFirst) { const h = document.getElementById('qhint'); if (h) h.textContent = 'Fragment laden…'; S.openDelay = setTimeout(openAnswers, 30000); }
     else if (!q.media || q.media.kind === 'image') S.openDelay = setTimeout(openAnswers, 5000);
     else {
       // vangnet: als het fragment niet start of niet eindigt, toch de antwoorden openen
       const len = (Number(q.media.end) || 0) - (Number(q.media.start) || 0);
-      S.openDelay = setTimeout(openAnswers, ((len > 0 ? len : 30) + 12) * 1000);
+      S.openDelay = setTimeout(openAnswers, ((len > 0 ? len : 30) + 35) * 1000);
     }
   }
   function openAnswers() {
