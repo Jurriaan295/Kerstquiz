@@ -46,7 +46,7 @@
     localStorage.removeItem('kq_game');
     S.players.forEach(p => { if (p.conn) try { p.conn.close(); } catch (e) {} });
     S.players.clear(); S.qi = -1; S.phase = 'lobby';
-    render(); save();
+    render(); save(); preloadNext();
   }
 
   // ---------- netwerk ----------
@@ -111,6 +111,34 @@
       if (S.answers.size >= online && online > 0) setTimeout(endQuestion, 600);
       return;
     }
+    if (d.t === 'have') {
+      const ids = Array.isArray(d.ids) ? d.ids.map(String) : [];
+      KQ.files.keys().then(have => conn.send({ t: 'haveres', missing: ids.filter(i => !have.includes(i)) }))
+        .catch(() => conn.send({ t: 'haveres', missing: ids }));
+      return;
+    }
+    if (d.t === 'filestart') {
+      conn.incoming = conn.incoming || {};
+      conn.incoming[d.id] = { name: String(d.name || ''), type: String(d.type || ''), parts: [] };
+      toast('Bestand ontvangen: ' + d.name, 3000);
+      conn.send({ t: 'ack', id: d.id });
+      return;
+    }
+    if (d.t === 'chunk') {
+      const f = conn.incoming && conn.incoming[d.id]; if (!f) return;
+      f.parts.push(d.data);
+      conn.send({ t: 'ack', id: d.id });
+      return;
+    }
+    if (d.t === 'fileend') {
+      const f = conn.incoming && conn.incoming[d.id]; if (!f) return;
+      const blob = new Blob(f.parts, { type: f.type });
+      delete conn.incoming[d.id];
+      KQ.files.put(String(d.id), { blob, name: f.name, type: f.type })
+        .then(() => conn.send({ t: 'filedone', id: d.id, ok: true }))
+        .catch(e => conn.send({ t: 'filedone', id: d.id, ok: false, msg: String(e) }));
+      return;
+    }
     if (d.t === 'quiz') {
       if (S.phase !== 'lobby' && S.phase !== 'end') { conn.send({ t: 'quizres', ok: false, msg: 'De tv is midden in een spel. Ga eerst terug naar de lobby (Nieuw spel).' }); return; }
       const q = d.quiz;
@@ -118,7 +146,7 @@
       S.quiz = q; localStorage.setItem('kq_quiz', JSON.stringify(q));
       conn.send({ t: 'quizres', ok: true, msg: q.questions.length + ' vragen staan nu op de tv' });
       toast('Nieuwe quiz ontvangen: ' + q.questions.length + ' vragen');
-      S.phase = 'lobby'; S.qi = -1; render();
+      S.phase = 'lobby'; S.qi = -1; render(); preloadNext();
       return;
     }
   }
@@ -161,59 +189,119 @@
   window.onYouTubeIframeAPIReady = () => { ytReady = true; ytQueue.forEach(f => f()); ytQueue = []; };
   (function () { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s); })();
 
+  // YouTube-spelers wonen in een vaste laag (#ytstage) zodat we het volgende fragment
+  // al stil kunnen voorladen (reclame loopt dan tijdens het scorebord).
+  const stage = el('div', { id: 'ytstage' });
+  document.body.append(stage);
+  let pre = null; // voorgeladen speler {qi, ...}
+
+  function ytPlayer(q, qi) {
+    const m = q.media, id = KQ.youtubeId(m.id || m.src);
+    const st = Number(m.start) || 0, en = Number(m.end) || 0;
+    const wrap = el('div', { class: 'ytslot' }), holder = el('div', {});
+    const cover = el('div', { class: 'cover hidden' }, el('span', {}, '🎵'));
+    wrap.append(holder, cover); stage.append(wrap);
+    const P = { qi, wrap, cover, st, en, hide: !!m.hide, active: false, ready: false, started: false, done: false, onStart: null, onEnd: null };
+    const create = () => {
+      if (P.dead) return;
+      const vars = { autoplay: 1, mute: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, start: Math.floor(st), iv_load_policy: 3, disablekb: 1, fs: 0 };
+      P.yt = new YT.Player(holder, {
+        host: 'https://www.youtube-nocookie.com', videoId: id, playerVars: vars,
+        events: {
+          onReady: e => { if (P.active) { e.target.unMute(); e.target.setVolume(100); } else e.target.mute(); e.target.playVideo(); },
+          onStateChange: e => {
+            if (e.data === YT.PlayerState.PLAYING) {
+              if (!P.active) { // voorladen: reclame is voorbij, fragment staat klaar
+                if (!P.ready) { P.ready = true; e.target.pauseVideo(); e.target.seekTo(st, true); }
+                else e.target.pauseVideo();
+              } else if (!P.started) { P.started = true; if (P.hide) P.cover.classList.remove('hidden'); P.onStart && P.onStart(); }
+            }
+            if (e.data === YT.PlayerState.ENDED && P.active) P.finish();
+          },
+          onError: () => { P.error = true; if (P.active) { toast('YouTube-fragment kan niet afspelen (' + id + ')'); P.finish(); } }
+        }
+      });
+    };
+    P.finish = () => { if (!P.done) { P.done = true; P.onEnd && P.onEnd(); } };
+    P.activate = (onStart, onEnd) => {
+      P.active = true; P.onStart = onStart; P.onEnd = onEnd;
+      stage.querySelectorAll('.ytslot').forEach(w => w.classList.toggle('on', w === wrap));
+      if (P.error) { setTimeout(P.finish, 0); return; }
+      if (P.yt && P.yt.unMute) { try { P.yt.unMute(); P.yt.setVolume(100); if (P.ready) P.yt.seekTo(st, true); P.yt.playVideo(); } catch (e) {} }
+      P.poll = setInterval(() => {
+        try { if (en && P.started && P.yt.getCurrentTime() >= en) { P.yt.pauseVideo(); clearInterval(P.poll); P.finish(); } } catch (e) {}
+      }, 250);
+    };
+    P.replay = () => { try { P.yt.seekTo(st, true); P.yt.playVideo(); } catch (e) {} };
+    P.uncover = () => P.cover.classList.add('hidden');
+    P.destroy = () => { P.dead = true; clearInterval(P.poll); try { P.yt && P.yt.destroy(); } catch (e) {} wrap.remove(); };
+    if (ytReady) setTimeout(create, 0); else ytQueue.push(create);
+    return P;
+  }
+  function placeStage() {
+    const ph = document.querySelector('.ytwrap.yt');
+    if (!ph || !S.media || !S.media.yt) { stage.classList.remove('show'); return; }
+    const r = ph.getBoundingClientRect();
+    Object.assign(stage.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    stage.classList.add('show');
+  }
+  window.addEventListener('resize', placeStage);
+
+  function preloadNext() {
+    const i = S.qi + 1, q = S.quiz && S.quiz.questions[i];
+    if (pre && pre.qi !== i) { pre.destroy(); pre = null; }
+    if (!q || !q.media || q.media.kind !== 'youtube' || pre) return;
+    pre = ytPlayer(q, i);
+  }
+
+  async function fileUrl(m) {
+    if (!m.file) return m.src;
+    const rec = await KQ.files.get(m.file).catch(() => null);
+    if (!rec) { toast('Bestand "' + (m.name || m.file) + '" staat niet op deze tv. Stuur de quiz opnieuw vanuit de editor.', 8000); return null; }
+    return URL.createObjectURL(rec.blob);
+  }
+
   function stopMedia() {
     const m = S.media; S.media = null;
+    stage.classList.remove('show');
     if (!m) return;
     try { if (m.yt) m.yt.destroy(); } catch (e) {}
     try { if (m.elm) { m.elm.pause(); m.elm.removeAttribute('src'); m.elm.load(); } } catch (e) {}
+    if (m.url) URL.revokeObjectURL(m.url);
     clearInterval(m.poll);
   }
   function buildMedia(q, onEnd, onStart) {
     const m = q.media; if (!m || !m.kind) return null;
     const box = el('div', { class: 'media' });
-    const ended = () => { if (S.media && !S.media.done) { S.media.done = true; onEnd && onEnd(); } };
-    const started = () => { if (S.media && !S.media.started) { S.media.started = true; const c = document.getElementById('ytcover'); if (c && S.phase === 'question') c.classList.remove('hidden'); onStart && onStart(); } };
+    const state = { done: false, started: false }; S.media = state;
+    const ended = () => { if (S.media === state && !state.done) { state.done = true; onEnd && onEnd(); } };
+    const started = () => { if (S.media === state && !state.started) { state.started = true; onStart && onStart(); } };
     const st = Number(m.start) || 0, en = Number(m.end) || 0;
-    if (m.kind === 'image') { box.append(el('img', { src: m.src, alt: '' })); S.media = { done: true }; return box; }
+    if (m.kind === 'image') {
+      const img = el('img', { alt: '' }); box.append(img); state.done = true;
+      fileUrl(m).then(u => { if (u) { img.src = u; if (m.file) state.url = u; } });
+      return box;
+    }
     if (m.kind === 'audio' || m.kind === 'video') {
       const elm = document.createElement(m.kind === 'audio' ? 'audio' : 'video');
-      elm.src = m.src; elm.preload = 'auto'; elm.playsInline = true;
-      const state = { elm, done: false }; S.media = state;
-      elm.addEventListener('loadedmetadata', () => { try { elm.currentTime = st; } catch (e) {} elm.play().catch(() => toast('Druk op OK om het geluid te starten')); });
+      elm.preload = 'auto'; elm.playsInline = true; state.elm = elm;
+      elm.addEventListener('loadedmetadata', () => { try { elm.currentTime = st; } catch (e) {} elm.play().catch(() => toast('Druk op "Fragment opnieuw" om het geluid te starten')); });
       elm.addEventListener('timeupdate', () => { if (en && elm.currentTime >= en) { elm.pause(); ended(); } });
       elm.addEventListener('ended', ended);
       elm.addEventListener('playing', started);
-      elm.addEventListener('error', () => { toast('Kon media niet laden: ' + m.src); ended(); });
+      elm.addEventListener('error', () => { if (elm.getAttribute('src')) { toast('Kon media niet laden: ' + (m.name || m.src)); ended(); } });
+      fileUrl(m).then(u => { if (S.media !== state) return; if (!u) { ended(); return; } if (m.file) state.url = u; elm.src = u; });
       if (m.kind === 'video' && !m.hide) box.append(elm);
       else { box.append(el('div', { class: 'ytwrap' }, el('div', { class: 'cover' }, el('span', {}, '🎵'))), elm); elm.style.display = 'none'; }
       return box;
     }
     if (m.kind === 'youtube') {
-      const id = KQ.youtubeId(m.id || m.src);
-      const holder = el('div', {});
-      const wrap = el('div', { class: 'ytwrap' }, holder);
-      // tijdens reclame blijft het beeld zichtbaar (dan kun je 'Overslaan' aanklikken); zodra het fragment speelt gaat de afdekking erover
-      if (m.hide) wrap.append(el('div', { class: 'cover hidden', id: 'ytcover' }, el('span', {}, '🎵')));
-      box.append(wrap);
-      const state = { done: false }; S.media = state;
-      const create = () => {
-        if (S.media !== state) return;
-        const vars = { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, start: Math.floor(st), iv_load_policy: 3, disablekb: 1, fs: 0 };
-        if (en) vars.end = Math.ceil(en);
-        state.yt = new YT.Player(holder, {
-          host: 'https://www.youtube-nocookie.com',
-          videoId: id, playerVars: vars,
-          events: {
-            onReady: e => { e.target.setVolume(100); e.target.playVideo(); },
-            onStateChange: e => { if (e.data === YT.PlayerState.PLAYING) started(); if (e.data === YT.PlayerState.ENDED) ended(); },
-            onError: () => { toast('YouTube-fragment kan niet afspelen (' + id + ')'); ended(); }
-          }
-        });
-        state.poll = setInterval(() => {
-          try { if (en && state.yt.getCurrentTime && state.yt.getCurrentTime() >= en) { state.yt.pauseVideo(); ended(); clearInterval(state.poll); } } catch (e) {}
-        }, 300);
-      };
-      if (ytReady) setTimeout(create, 0); else ytQueue.push(create);
+      box.append(el('div', { class: 'ytwrap yt' }));
+      let P = pre && pre.qi === S.qi ? pre : null; pre = null;
+      if (!P) P = ytPlayer(q, S.qi);
+      state.yt = P;
+      P.activate(started, ended);
+      setTimeout(placeStage, 30);
       return box;
     }
     return null;
@@ -221,7 +309,7 @@
   function replayMedia() {
     const q = S.quiz.questions[S.qi]; const m = S.media; if (!q || !q.media || !m) return;
     const st = Number(q.media.start) || 0;
-    if (m.yt && m.yt.seekTo) { m.yt.seekTo(st, true); m.yt.playVideo(); }
+    if (m.yt) m.yt.replay();
     if (m.elm) { m.elm.currentTime = st; m.elm.play(); }
   }
 
@@ -360,7 +448,8 @@
     const autoLbl = el('span', { class: 'hint' });
     const extra = q.fact ? el('div', { class: 'fact' }, '💡 ' + q.fact) : null;
     const replay = q.media && q.media.kind !== 'image' ? el('button', { class: 'btn small ghost', onclick: replayMedia }, '↺ Fragment opnieuw') : null;
-    if (q.media && q.media.hide) document.querySelectorAll('.cover').forEach(c => c.remove());
+    if (q.media && q.media.hide) { document.querySelectorAll('#screen .cover').forEach(c => c.remove()); if (S.media && S.media.yt) S.media.yt.uncover(); }
+    preloadNext();
     bar.replaceChildren(...[autoLbl, replay, el('span', { class: 'grow' }), primary('Volgende ▶', next)].filter(Boolean));
     if (extra) bar.before(extra);
     broadcast(); save();
@@ -453,5 +542,6 @@
     if (S.restored) toast('Vorig spel hersteld. Spelers worden automatisch opnieuw verbonden.', 7000);
     render();
     startPeer();
+    preloadNext();
   })();
 })();

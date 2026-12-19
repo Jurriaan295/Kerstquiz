@@ -16,16 +16,22 @@
   }
   const num = v => v === '' ? undefined : Number(String(v).replace(',', '.'));
 
-  function preview(q, box) {
+  async function mediaUrl(m) {
+    if (!m.file) return m.src;
+    const rec = await KQ.files.get(m.file).catch(() => null);
+    return rec ? URL.createObjectURL(rec.blob) : null;
+  }
+  async function preview(q, box) {
     box.replaceChildren();
     const m = q.media; if (!m || !m.kind) return;
+    const src = m.kind === 'youtube' ? null : await mediaUrl(m);
     if (m.kind === 'youtube') {
       const id = KQ.youtubeId(m.id);
       const u = 'https://www.youtube.com/embed/' + encodeURIComponent(id) + '?autoplay=1&start=' + Math.floor(m.start || 0) + (m.end ? '&end=' + Math.ceil(m.end) : '');
       box.append(el('iframe', { src: u, allow: 'autoplay; encrypted-media' }));
-    } else if (m.kind === 'image') box.append(el('img', { src: m.src, style: 'max-width:320px;border-radius:8px' }));
+    } else if (m.kind === 'image') box.append(el('img', { src: src || '', style: 'max-width:320px;border-radius:8px' }));
     else {
-      const v = document.createElement(m.kind); v.src = m.src; v.controls = true; v.style.maxWidth = '320px';
+      const v = document.createElement(m.kind); v.src = src || ''; v.controls = true; v.style.maxWidth = '320px';
       v.addEventListener('loadedmetadata', () => { v.currentTime = m.start || 0; v.play(); });
       v.addEventListener('timeupdate', () => { if (m.end && v.currentTime >= m.end) v.pause(); });
       box.append(v);
@@ -64,13 +70,28 @@
     const drawMedia = () => {
       mediaFields.replaceChildren();
       if (!m.kind) return;
-      const srcKey = m.kind === 'youtube' ? 'id' : 'src';
       const hide = el('input', { type: 'checkbox' }); hide.checked = !!m.hide;
       hide.addEventListener('change', () => { m.hide = hide.checked; store(); });
       const first = el('input', { type: 'checkbox' }); first.checked = !!q.mediaFirst;
       first.addEventListener('change', () => { q.mediaFirst = first.checked; store(); });
-      mediaFields.append(el('div', { class: 'grid3' },
-        el('label', { style: 'flex:1' }, m.kind === 'youtube' ? 'Link:' : 'Bestand/URL:', field(m, srcKey, { style: 'flex:1', placeholder: m.kind === 'youtube' ? 'https://www.youtube.com/watch?v=…' : 'media/liedje.mp3' }, m.kind === 'youtube' ? KQ.youtubeId : null))),
+      const pick = () => {
+        const i = el('input', { type: 'file', accept: { audio: 'audio/*', video: 'video/*', image: 'image/*' }[m.kind] });
+        i.addEventListener('change', async () => {
+          const f = i.files[0]; if (!f) return;
+          if (f.size > 40e6) { alert('Dit bestand is groter dan 40 MB. Knip liever een kort fragment, of kies een kleiner bestand.'); return; }
+          const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          await KQ.files.put(id, { blob: f, name: f.name, type: f.type });
+          m.file = id; m.name = f.name; delete m.src; store(); drawMedia();
+        });
+        i.click();
+      };
+      const srcRow = m.kind === 'youtube'
+        ? el('div', { class: 'grid3' }, el('label', { style: 'flex:1' }, 'Link:', field(m, 'id', { style: 'flex:1', placeholder: 'https://www.youtube.com/watch?v=…' }, KQ.youtubeId)))
+        : el('div', { class: 'grid3' },
+            el('button', { class: 'btn green', onclick: pick }, '📁 Kies bestand van je computer'),
+            m.file ? el('span', { class: 'filename' }, '✓ ' + (m.name || 'bestand')) : el('span', { class: 'mini' }, 'of een link:'),
+            m.file ? el('button', { class: 'btn ghost', onclick: () => { delete m.file; delete m.name; store(); drawMedia(); } }, 'Weghalen') : field(m, 'src', { style: 'flex:1', placeholder: 'https://…/liedje.mp3' }));
+      mediaFields.append(srcRow,
         m.kind !== 'image' ? el('div', { class: 'grid3' },
           el('label', {}, 'Start (sec):', field(m, 'start', { size: '5', inputmode: 'decimal' }, num)),
           el('label', {}, 'Eind (sec):', field(m, 'end', { size: '5', inputmode: 'decimal' }, num)),
@@ -79,7 +100,7 @@
         el('div', { class: 'grid3' }, el('button', { class: 'btn ghost', onclick: () => preview(q, pv) }, '▶ Proef fragment'), el('button', { class: 'btn ghost', onclick: () => pv.replaceChildren() }, '■ Stop')),
         pv);
     };
-    kind.addEventListener('change', () => { m.kind = kind.value; if (!m.kind) { delete q.media; q.media = {}; } store(); drawMedia(); });
+    kind.addEventListener('change', () => { m.kind = kind.value; delete m.file; delete m.name; if (!m.kind) { delete q.media; q.media = {}; } store(); drawMedia(); });
     drawMedia();
 
     const tx = el('textarea', { placeholder: 'De vraag…' }); tx.value = q.text || '';
@@ -125,17 +146,51 @@
   function sendToTv(status) {
     const code = (localStorage.getItem('kq_tvcode') || '');
     const box = el('input', { type: 'text', placeholder: 'Code op de tv', value: code, size: '6', style: 'text-transform:uppercase' });
+    const say = t => { status.replaceChildren(t); };
     const go = () => {
       const c = box.value.toUpperCase().replace(/[^A-Z]/g, ''); if (!c) return;
       localStorage.setItem('kq_tvcode', c);
-      status.textContent = 'Verbinden met tv ' + c + '…';
+      say('Verbinden met tv ' + c + '…');
       if (sendPeer) try { sendPeer.destroy(); } catch (e) {}
-      sendPeer = new Peer(KQ.peerOptions);
-      sendPeer.on('error', e => { status.textContent = e.type === 'peer-unavailable' ? 'Geen tv gevonden met code ' + c : 'Fout: ' + e.type; });
-      sendPeer.on('open', () => {
-        const conn = sendPeer.connect(KQ.PREFIX + c, { reliable: true });
-        conn.on('open', () => conn.send({ t: 'quiz', quiz: clean() }));
-        conn.on('data', d => { if (d && d.t === 'quizres') { status.textContent = (d.ok ? '✅ ' : '⚠️ ') + d.msg; setTimeout(() => sendPeer.destroy(), 500); } });
+      const peer = sendPeer = new Peer(KQ.peerOptions);
+      peer.on('error', e => say(e.type === 'peer-unavailable' ? 'Geen tv gevonden met code ' + c + '. Staat het tv-scherm open?' : 'Fout: ' + e.type));
+      peer.on('open', () => {
+        const conn = peer.connect(KQ.PREFIX + c, { reliable: true });
+        const waiters = [];
+        const waitFor = pred => new Promise((res, rej) => { const w = { pred, res }; waiters.push(w); setTimeout(() => { const i = waiters.indexOf(w); if (i >= 0) { waiters.splice(i, 1); rej(new Error('De tv reageert niet')); } }, 60000); });
+        conn.on('data', d => { for (const w of [...waiters]) if (w.pred(d)) { waiters.splice(waiters.indexOf(w), 1); w.res(d); } });
+        conn.on('open', async () => {
+          try {
+            const q = clean();
+            const ids = KQ.fileIds(q);
+            let missing = [];
+            if (ids.length) {
+              conn.send({ t: 'have', ids });
+              missing = (await waitFor(d => d.t === 'haveres')).missing || [];
+            }
+            for (let k = 0; k < missing.length; k++) {
+              const id = missing[k];
+              const rec = await KQ.files.get(id);
+              if (!rec) throw new Error('Bestand ontbreekt in deze browser: kies het opnieuw');
+              const buf = await rec.blob.arrayBuffer();
+              conn.send({ t: 'filestart', id, name: rec.name, type: rec.type, size: buf.byteLength });
+              await waitFor(d => d.t === 'ack' && d.id === id);
+              const CH = 192 * 1024;
+              for (let o = 0; o < buf.byteLength; o += CH) {
+                conn.send({ t: 'chunk', id, data: buf.slice(o, o + CH) });
+                await waitFor(d => d.t === 'ack' && d.id === id);
+                say('Bestand ' + (k + 1) + ' van ' + missing.length + ' (' + rec.name + '): ' + Math.min(100, Math.round((o + CH) / buf.byteLength * 100)) + '%');
+              }
+              conn.send({ t: 'fileend', id });
+              const r = await waitFor(d => d.t === 'filedone' && d.id === id);
+              if (!r.ok) throw new Error('Tv kon bestand niet opslaan: ' + (r.msg || ''));
+            }
+            conn.send({ t: 'quiz', quiz: q });
+            const res = await waitFor(d => d.t === 'quizres');
+            say((res.ok ? '✅ ' : '⚠️ ') + res.msg + (missing.length ? ' (' + missing.length + ' bestand(en) verstuurd)' : ''));
+          } catch (e) { say('⚠️ ' + e.message); }
+          setTimeout(() => peer.destroy(), 1000);
+        });
       });
     };
     status.replaceChildren('Tv-code: ', box, ' ', el('button', { class: 'btn green', onclick: go }, 'Versturen'));
@@ -149,7 +204,7 @@
       el('h1', {}, '✏️ Quiz-editor'),
       title,
       el('div', { class: 'grid3' }, el('label', {}, 'Standaardtijd per vraag: ', field(quiz, 'defaultTime', { size: '3' }, num), ' s'),
-        el('span', { class: 'mini' }, 'Tip: zet mp3/mp4-bestanden in de map media/ van de site, of gebruik YouTube-links.')),
+        el('span', { class: 'mini' }, 'Tip: kies per vraag een mp3 of mp4 van je computer. Met "Stuur naar tv" gaan die direct naar de tv (niet openbaar op internet).')),
       el('div', { class: 'tools' },
         el('button', { class: 'btn green', onclick: () => sendToTv(status) }, '📺 Stuur naar tv'),
         el('button', { class: 'btn ghost', onclick: download }, '⬇ Download quiz.json'),

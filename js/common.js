@@ -41,3 +41,35 @@ window.KQ = {
     return m ? m[1] : s;
   }
 };
+
+// Opslag van eigen mediabestanden (IndexedDB) — op laptop (editor) en tv
+KQ.files = {
+  _db: null,
+  db() {
+    if (this._db) return this._db;
+    this._db = new Promise((res, rej) => {
+      const r = indexedDB.open('kerstquiz', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('files');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return this._db;
+  },
+  async tx(mode, fn) {
+    const db = await this.db();
+    return new Promise((res, rej) => {
+      const t = db.transaction('files', mode); const st = t.objectStore('files');
+      const r = fn(st);
+      t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
+    });
+  },
+  get(id) { return this.tx('readonly', s => s.get(id)); },        // {blob, name, type}
+  put(id, rec) { return this.tx('readwrite', s => s.put(rec, id)); },
+  keys() { return this.tx('readonly', s => s.getAllKeys()); },
+  del(id) { return this.tx('readwrite', s => s.delete(id)); }
+};
+KQ.fileIds = function (quiz) {
+  const s = new Set();
+  (quiz.questions || []).forEach(q => { if (q.media && q.media.file) s.add(q.media.file); });
+  return [...s];
+};
