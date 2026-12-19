@@ -172,7 +172,7 @@
     const m = q.media; if (!m || !m.kind) return null;
     const box = el('div', { class: 'media' });
     const ended = () => { if (S.media && !S.media.done) { S.media.done = true; onEnd && onEnd(); } };
-    const started = () => { if (S.media && !S.media.started) { S.media.started = true; onStart && onStart(); } };
+    const started = () => { if (S.media && !S.media.started) { S.media.started = true; const c = document.getElementById('ytcover'); if (c && S.phase === 'question') c.classList.remove('hidden'); onStart && onStart(); } };
     const st = Number(m.start) || 0, en = Number(m.end) || 0;
     if (m.kind === 'image') { box.append(el('img', { src: m.src, alt: '' })); S.media = { done: true }; return box; }
     if (m.kind === 'audio' || m.kind === 'video') {
@@ -192,7 +192,8 @@
       const id = KQ.youtubeId(m.id || m.src);
       const holder = el('div', {});
       const wrap = el('div', { class: 'ytwrap' }, holder);
-      if (m.hide) wrap.append(el('div', { class: 'cover' }, el('span', {}, '🎵')));
+      // tijdens reclame blijft het beeld zichtbaar (dan kun je 'Overslaan' aanklikken); zodra het fragment speelt gaat de afdekking erover
+      if (m.hide) wrap.append(el('div', { class: 'cover hidden', id: 'ytcover' }, el('span', {}, '🎵')));
       box.append(wrap);
       const state = { done: false }; S.media = state;
       const create = () => {
