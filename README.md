@@ -15,7 +15,9 @@ Een quiz voor op de tv, waarbij iedereen meedoet met zijn telefoon. Geen app, ge
 Tip: laat iedereen op de wifi zitten. Als de tv-pagina per ongeluk herlaadt, blijven de scores bewaard en verbinden de telefoons vanzelf opnieuw.
 
 ## Vragen aanpassen
-Open de editor op je laptop, pas vragen aan (YouTube-link met start- en eindtijd in seconden, of eigen mp3/mp4 in de map `media/`) en druk op **Stuur naar tv** met de code die op de tv staat. De tv onthoudt die quiz. Of download `quiz.json` en vervang het bestand in deze repo.
+Open de editor op je laptop, pas vragen aan (eigen mp3/mp4 van je computer, of een YouTube-link, met start- en eindtijd in seconden) en druk op **Stuur naar tv** met de code die op de tv staat. De tv onthoudt die quiz en de bestanden. Eigen bestanden gaan rechtstreeks van laptop naar tv en komen niet openbaar op internet.
+
+YouTube-fragmenten worden een vraag van tevoren stil voorgeladen, zodat reclame al voorbij is als de vraag begint. De tijd loopt pas zodra het fragment echt speelt. Of download `quiz.json` en vervang het bestand in deze repo.
 
 ## Techniek
 Statische site (GitHub Pages). Tv en telefoons praten direct met elkaar via WebRTC ([PeerJS](https://peerjs.com), met de gratis PeerJS-server). QR-codes met qrcode-generator.
