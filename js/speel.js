@@ -1,0 +1,129 @@
+(function () {
+  const { el } = KQ;
+  const $app = document.getElementById('app');
+  const params = new URLSearchParams(location.search);
+  let code = (params.get('c') || localStorage.getItem('kq_code') || '').toUpperCase().replace(/[^A-Z]/g, '');
+  let name = localStorage.getItem('kq_name') || '';
+  let pid = localStorage.getItem('kq_pid');
+  if (!pid) { pid = 'p' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('kq_pid', pid); }
+
+  let peer = null, conn = null, last = null, joined = false, retry = null, sentFor = -1;
+
+  function screen(...kids) { $app.replaceChildren(el('h1', {}, '🎄 Kerst-quiz'), ...kids.filter(Boolean)); }
+
+  function joinForm(err) {
+    const ci = el('input', { placeholder: 'Code van de tv', maxlength: '6', autocapitalize: 'characters', value: code });
+    const ni = el('input', { placeholder: 'Jouw naam', maxlength: '18', value: name, autocomplete: 'nickname' });
+    const go = () => {
+      code = ci.value.toUpperCase().replace(/[^A-Z]/g, ''); name = ni.value.trim();
+      if (!code || !name) { joinForm('Vul de code en je naam in.'); return; }
+      localStorage.setItem('kq_code', code); localStorage.setItem('kq_name', name);
+      connect();
+    };
+    ni.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    screen(el('div', { class: 'card' },
+      err ? el('p', { style: 'color:#ffb3b3' }, err) : null,
+      params.get('c') ? null : ci, ni,
+      el('button', { class: 'btn green', onclick: go }, 'Meedoen!')));
+    if (params.get('c')) ci.value = code;
+    setTimeout(() => (params.get('c') || code ? ni : ci).focus(), 100);
+  }
+
+  function waiting(t) { screen(el('div', { class: 'result wait' }, el('div', { class: 'big' }, '⏳'), el('h2', {}, t))); }
+
+  function connect() {
+    clearTimeout(retry);
+    waiting('Verbinden met de tv…');
+    if (!peer || peer.destroyed) {
+      peer = new Peer(KQ.peerOptions);
+      peer.on('open', openConn);
+      peer.on('error', err => {
+        if (err.type === 'peer-unavailable') {
+          if (joined) { waiting('Verbinding met de tv kwijt, opnieuw proberen…'); retry = setTimeout(openConn, 3000); }
+          else joinForm('Geen tv gevonden met code ' + code + '. Klopt de code?');
+          return;
+        }
+        if (err.type === 'browser-incompatible') { joinForm('Deze browser werkt niet. Probeer Chrome of Safari.'); return; }
+        waiting('Verbindingsprobleem (' + err.type + '), opnieuw proberen…');
+        retry = setTimeout(() => { try { peer.destroy(); } catch (e) {} peer = null; connect(); }, 3000);
+      });
+      peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 1500); });
+    } else if (peer.open) openConn();
+  }
+  function openConn() {
+    if (conn) try { conn.close(); } catch (e) {}
+    const c = peer.connect(KQ.PREFIX + code, { reliable: true });
+    conn = c;
+    c.on('open', () => c.send({ t: 'join', pid, name }));
+    c.on('data', d => { if (c === conn) onData(d); });
+    c.on('close', () => { if (c === conn) lost(); });
+    c.on('error', () => { if (c === conn) lost(); });
+  }
+  function lost() {
+    if (!joined) return;
+    waiting('Verbinding met de tv kwijt, opnieuw proberen…');
+    clearTimeout(retry); retry = setTimeout(() => (peer && peer.open ? openConn() : connect()), 2000);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && joined && (!conn || !conn.open)) connect();
+  });
+
+  function onData(d) {
+    if (!d || d.t !== 'state') return;
+    joined = true; last = d;
+    if (d.phase !== 'question') sentFor = -1;
+    render(d);
+  }
+
+  function status(d) {
+    return el('div', { class: 'status' }, el('span', {}, '👤 ' + d.name), el('span', {}, d.score + ' punten'));
+  }
+
+  function render(d) {
+    if (d.phase === 'lobby') {
+      screen(status(d), el('div', { class: 'result wait' }, el('div', { class: 'big' }, '🎅'), el('h2', {}, 'Je doet mee!'), el('p', {}, 'Kijk op de tv. De quiz begint zo.')));
+      return;
+    }
+    if (d.phase === 'question') {
+      const head = el('div', { class: 'card', style: 'margin:8px 0' }, 'Vraag ' + (d.qi + 1) + ' van ' + d.total);
+      if (!d.open) { screen(status(d), head, el('div', { class: 'result wait' }, el('div', { class: 'big' }, '📺'), el('h2', {}, 'Kijk naar de tv…'))); return; }
+      if (d.answered || sentFor === d.qi) { screen(status(d), head, el('div', { class: 'result wait' }, el('div', { class: 'big' }, '🎁'), el('h2', {}, 'Antwoord verstuurd!'), el('p', {}, 'Even wachten op de rest…'))); return; }
+      const btns = el('div', { class: 'pbtns' + (d.n <= 2 ? ' two' : '') });
+      for (let i = 0; i < d.n; i++) {
+        btns.append(el('button', { class: 'pbtn', style: 'background:' + KQ.COLORS[i], onclick: () => answer(d.qi, i) },
+          el('span', { class: 'sym' }, KQ.SYMBOLS[i]), el('span', {}, (d.opts && d.opts[i]) || '')));
+      }
+      screen(status(d), head, btns);
+      return;
+    }
+    if (d.phase === 'reveal') {
+      if (navigator.vibrate) navigator.vibrate(d.correct ? [80, 60, 80] : 300);
+      const cls = !d.answered ? 'no' : d.correct ? 'ok' : 'no';
+      screen(status(d), el('div', { class: 'result ' + cls },
+        el('div', { class: 'big' }, !d.answered ? '⌛' : d.correct ? '🎉' : '🙈'),
+        el('h2', {}, !d.answered ? 'Te laat!' : d.correct ? 'Goed!' : 'Helaas, fout'),
+        d.correct ? el('p', { style: 'font-size:26px;font-weight:bold' }, '+' + d.points) : null,
+        el('p', {}, 'Je staat op plek ' + d.rank + ' van ' + d.players)));
+      return;
+    }
+    if (d.phase === 'scoreboard') {
+      screen(status(d), el('div', { class: 'result wait' }, el('div', { class: 'big' }, d.rank === 1 ? '👑' : '🏆'), el('h2', {}, 'Plek ' + d.rank + ' van ' + d.players), el('p', {}, d.score + ' punten')));
+      return;
+    }
+    if (d.phase === 'end') {
+      const medal = ['🥇', '🥈', '🥉'][d.rank - 1] || '🎄';
+      screen(status(d), el('div', { class: 'result ' + (d.rank <= 3 ? 'ok' : 'wait') }, el('div', { class: 'big' }, medal), el('h2', {}, 'Eindstand: plek ' + d.rank), el('p', {}, d.score + ' punten'), el('p', {}, 'Fijne kerstdagen!')));
+    }
+  }
+
+  function answer(qi, a) {
+    if (!conn || !conn.open) return;
+    sentFor = qi;
+    conn.send({ t: 'answer', qi, a });
+    if (navigator.vibrate) navigator.vibrate(40);
+    render(Object.assign({}, last, { answered: true }));
+  }
+
+  if (code && name && params.get('c') && localStorage.getItem('kq_code') === code) connect();
+  else joinForm();
+})();

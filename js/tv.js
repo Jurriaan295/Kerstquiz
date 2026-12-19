@@ -1,0 +1,447 @@
+(function () {
+  const { el } = KQ;
+  const $screen = document.getElementById('screen');
+  const $msg = document.getElementById('msg');
+
+  // ---------- sneeuw ----------
+  const snow = document.getElementById('snow');
+  for (let i = 0; i < 36; i++) {
+    const f = el('div', { class: 'flake', style: `left:${Math.random() * 100}vw;font-size:${1 + Math.random() * 2.5}vmin;animation-duration:${8 + Math.random() * 14}s;animation-delay:${-Math.random() * 20}s` }, '❄');
+    snow.append(f);
+  }
+
+  const S = {
+    code: null, quiz: null, peer: null,
+    players: new Map(),  // pid -> {name, score, conn, online, last, prevRank}
+    qi: -1, phase: 'lobby', open: false, openAt: 0,
+    answers: new Map(),  // pid -> {a, ms}
+    timer: null, auto: localStorage.getItem('kq_auto') !== '0', autoTimer: null, autoLeft: 0,
+    media: null
+  };
+
+  function toast(t, ms) {
+    $msg.textContent = t; $msg.classList.remove('hidden');
+    clearTimeout(toast.t); toast.t = setTimeout(() => $msg.classList.add('hidden'), ms || 4000);
+  }
+
+  // ---------- opslaan / herstellen ----------
+  function save() {
+    const players = [...S.players].map(([pid, p]) => [pid, { name: p.name, score: p.score }]);
+    localStorage.setItem('kq_game', JSON.stringify({ code: S.code, ts: Date.now(), qi: S.qi, phase: S.phase, players }));
+  }
+  function restore() {
+    try {
+      const g = JSON.parse(localStorage.getItem('kq_game') || 'null');
+      if (!g || Date.now() - g.ts > 12 * 3600e3) return false;
+      S.code = g.code;
+      for (const [pid, p] of g.players) S.players.set(pid, { name: p.name, score: p.score, online: false, last: 0 });
+      if (g.phase === 'lobby' || g.phase === 'end' || g.qi < 0) { S.phase = 'lobby'; return true; }
+      S.qi = g.phase === 'question' ? g.qi - 1 : g.qi;
+      S.phase = 'scoreboard';
+      return true;
+    } catch (e) { return false; }
+  }
+  function newGame() {
+    stopMedia(); clearTimers();
+    localStorage.removeItem('kq_game');
+    S.players.forEach(p => { if (p.conn) try { p.conn.close(); } catch (e) {} });
+    S.players.clear(); S.qi = -1; S.phase = 'lobby';
+    render(); save();
+  }
+
+  // ---------- netwerk ----------
+  function startPeer() {
+    if (!S.code) S.code = KQ.newCode(4);
+    const peer = new Peer(KQ.PREFIX + S.code, KQ.peerOptions);
+    S.peer = peer;
+    peer.on('open', () => { save(); render(); });
+    peer.on('connection', conn => {
+      conn.on('data', d => handle(conn, d));
+      conn.on('close', () => dropConn(conn));
+      conn.on('error', () => dropConn(conn));
+    });
+    peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000));
+    peer.on('error', err => {
+      if (err.type === 'unavailable-id') { peer.destroy(); S.code = KQ.newCode(4); S.players.clear(); startPeer(); return; }
+      if (err.type === 'peer-unavailable') return;
+      if (err.type === 'browser-incompatible') { toast('Deze browser ondersteunt geen WebRTC. Probeer Silk/Chrome of een laptop.', 20000); return; }
+      toast('Verbinding: ' + err.type + ' — even geduld…');
+      if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
+        setTimeout(() => { if (peer.destroyed || peer.disconnected) { try { peer.destroy(); } catch (e) {} startPeer(); } }, 4000);
+      }
+    });
+  }
+  function dropConn(conn) {
+    for (const p of S.players.values()) if (p.conn === conn) { p.online = false; p.conn = null; }
+    if (S.phase === 'lobby') render();
+  }
+  function send(p, msg) { if (p && p.conn && p.conn.open) try { p.conn.send(msg); } catch (e) {} }
+
+  function handle(conn, d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'join') {
+      const pid = String(d.pid || '').slice(0, 40);
+      let name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 18) || 'Speler';
+      if (!pid) return;
+      let p = S.players.get(pid);
+      if (!p) {
+        // naam dubbel? voeg nummer toe
+        const names = new Set([...S.players.values()].map(x => x.name.toLowerCase()));
+        let n = name, k = 2; while (names.has(n.toLowerCase())) n = name + ' ' + k++;
+        p = { name: n, score: 0, online: true, last: 0 };
+        S.players.set(pid, p);
+      }
+      if (p.conn && p.conn !== conn) try { p.conn.close(); } catch (e) {}
+      p.conn = conn; p.online = true; conn.pid = pid;
+      sendState(pid);
+      save();
+      if (S.phase === 'lobby') render();
+      else if (S.phase === 'question') updateAnswered();
+      return;
+    }
+    if (d.t === 'answer') {
+      const pid = conn.pid; if (!pid || !S.players.has(pid)) return;
+      if (S.phase !== 'question' || !S.open || d.qi !== S.qi || S.answers.has(pid)) return;
+      const a = Number(d.a); const n = KQ.options(S.quiz.questions[S.qi]).length;
+      if (!(a >= 0 && a < n)) return;
+      S.answers.set(pid, { a, ms: Date.now() - S.openAt });
+      sendState(pid);
+      updateAnswered();
+      const online = [...S.players.values()].filter(p => p.online).length;
+      if (S.answers.size >= online && online > 0) setTimeout(endQuestion, 600);
+      return;
+    }
+    if (d.t === 'quiz') {
+      if (S.phase !== 'lobby' && S.phase !== 'end') { conn.send({ t: 'quizres', ok: false, msg: 'De tv is midden in een spel. Ga eerst terug naar de lobby (Nieuw spel).' }); return; }
+      const q = d.quiz;
+      if (!q || !Array.isArray(q.questions) || !q.questions.length) { conn.send({ t: 'quizres', ok: false, msg: 'Lege quiz' }); return; }
+      S.quiz = q; localStorage.setItem('kq_quiz', JSON.stringify(q));
+      conn.send({ t: 'quizres', ok: true, msg: q.questions.length + ' vragen staan nu op de tv' });
+      toast('Nieuwe quiz ontvangen: ' + q.questions.length + ' vragen');
+      S.phase = 'lobby'; S.qi = -1; render();
+      return;
+    }
+  }
+
+  function ranking() {
+    return [...S.players.entries()].sort((a, b) => b[1].score - a[1].score);
+  }
+  function rankOf(pid) { return ranking().findIndex(([id]) => id === pid) + 1; }
+
+  function sendState(pid) {
+    const p = S.players.get(pid); if (!p) return;
+    const base = { t: 'state', name: p.name, score: p.score, rank: rankOf(pid), players: S.players.size, title: S.quiz && S.quiz.title };
+    if (S.phase === 'question') {
+      const q = S.quiz.questions[S.qi];
+      send(p, Object.assign(base, { phase: 'question', qi: S.qi, total: S.quiz.questions.length, n: KQ.options(q).length, opts: KQ.options(q), type: q.type, answered: S.answers.has(pid), open: S.open }));
+    } else if (S.phase === 'reveal') {
+      const a = S.answers.get(pid);
+      send(p, Object.assign(base, { phase: 'reveal', answered: !!a, correct: !!(a && a.ok), points: a ? a.points : 0, qi: S.qi, total: S.quiz.questions.length }));
+    } else {
+      send(p, Object.assign(base, { phase: S.phase }));
+    }
+  }
+  function broadcast() { for (const pid of S.players.keys()) sendState(pid); }
+
+  // ---------- timers ----------
+  function clearTimers() { clearInterval(S.timer); S.timer = null; clearInterval(S.autoTimer); S.autoTimer = null; clearTimeout(S.openDelay); }
+  function autoAdvance(sec, $label) {
+    clearInterval(S.autoTimer); S.autoTimer = null;
+    if (!S.auto) { if ($label) $label.textContent = ''; return; }
+    S.autoLeft = sec;
+    const tick = () => {
+      if ($label) $label.textContent = 'Automatisch verder over ' + S.autoLeft + ' s';
+      if (S.autoLeft-- <= 0) { clearInterval(S.autoTimer); S.autoTimer = null; next(); }
+    };
+    tick(); S.autoTimer = setInterval(tick, 1000);
+  }
+
+  // ---------- media ----------
+  let ytReady = false, ytQueue = [];
+  window.onYouTubeIframeAPIReady = () => { ytReady = true; ytQueue.forEach(f => f()); ytQueue = []; };
+  (function () { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s); })();
+
+  function stopMedia() {
+    const m = S.media; S.media = null;
+    if (!m) return;
+    try { if (m.yt) m.yt.destroy(); } catch (e) {}
+    try { if (m.elm) { m.elm.pause(); m.elm.removeAttribute('src'); m.elm.load(); } } catch (e) {}
+    clearInterval(m.poll);
+  }
+  function buildMedia(q, onEnd) {
+    const m = q.media; if (!m || !m.kind) return null;
+    const box = el('div', { class: 'media' });
+    const ended = () => { if (S.media && !S.media.done) { S.media.done = true; onEnd && onEnd(); } };
+    const st = Number(m.start) || 0, en = Number(m.end) || 0;
+    if (m.kind === 'image') { box.append(el('img', { src: m.src, alt: '' })); S.media = { done: true }; return box; }
+    if (m.kind === 'audio' || m.kind === 'video') {
+      const elm = document.createElement(m.kind === 'audio' ? 'audio' : 'video');
+      elm.src = m.src; elm.preload = 'auto'; elm.playsInline = true;
+      const state = { elm, done: false }; S.media = state;
+      elm.addEventListener('loadedmetadata', () => { try { elm.currentTime = st; } catch (e) {} elm.play().catch(() => toast('Druk op OK om het geluid te starten')); });
+      elm.addEventListener('timeupdate', () => { if (en && elm.currentTime >= en) { elm.pause(); ended(); } });
+      elm.addEventListener('ended', ended);
+      elm.addEventListener('error', () => { toast('Kon media niet laden: ' + m.src); ended(); });
+      if (m.kind === 'video' && !m.hide) box.append(elm);
+      else { box.append(el('div', { class: 'ytwrap' }, el('div', { class: 'cover' }, el('span', {}, '🎵'))), elm); elm.style.display = 'none'; }
+      return box;
+    }
+    if (m.kind === 'youtube') {
+      const id = KQ.youtubeId(m.id || m.src);
+      const holder = el('div', {});
+      const wrap = el('div', { class: 'ytwrap' }, holder);
+      if (m.hide) wrap.append(el('div', { class: 'cover' }, el('span', {}, '🎵')));
+      box.append(wrap);
+      const state = { done: false }; S.media = state;
+      const create = () => {
+        if (S.media !== state) return;
+        const vars = { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, start: Math.floor(st), iv_load_policy: 3, disablekb: 1, fs: 0 };
+        if (en) vars.end = Math.ceil(en);
+        state.yt = new YT.Player(holder, {
+          videoId: id, playerVars: vars,
+          events: {
+            onReady: e => { e.target.setVolume(100); e.target.playVideo(); },
+            onStateChange: e => { if (e.data === YT.PlayerState.ENDED) ended(); },
+            onError: () => { toast('YouTube-fragment kan niet afspelen (' + id + ')'); ended(); }
+          }
+        });
+        state.poll = setInterval(() => {
+          try { if (en && state.yt.getCurrentTime && state.yt.getCurrentTime() >= en) { state.yt.pauseVideo(); ended(); clearInterval(state.poll); } } catch (e) {}
+        }, 300);
+      };
+      if (ytReady) setTimeout(create, 0); else ytQueue.push(create);
+      return box;
+    }
+    return null;
+  }
+  function replayMedia() {
+    const q = S.quiz.questions[S.qi]; const m = S.media; if (!q || !q.media || !m) return;
+    const st = Number(q.media.start) || 0;
+    if (m.yt && m.yt.seekTo) { m.yt.seekTo(st, true); m.yt.playVideo(); }
+    if (m.elm) { m.elm.currentTime = st; m.elm.play(); }
+  }
+
+  // ---------- schermen ----------
+  function joinUrl() { return new URL('speel.html', location.href).href.split('#')[0] + '?c=' + S.code; }
+  function qrImg(text) {
+    const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+    return el('img', { src: qr.createDataURL(8, 2), alt: 'QR-code' });
+  }
+  function primary(label, fn, cls) {
+    const b = el('button', { class: 'btn ' + (cls || 'green'), onclick: fn }, label);
+    setTimeout(() => b.focus(), 50);
+    return b;
+  }
+
+  function render() {
+    $screen.replaceChildren();
+    if (!S.quiz) return;
+    if (S.phase === 'lobby') return renderLobby();
+    if (S.phase === 'scoreboard') return renderBoard();
+    if (S.phase === 'end') return renderEnd();
+  }
+
+  function renderLobby() {
+    const url = S.code && S.peer && S.peer.open ? joinUrl() : null;
+    const list = el('div', { class: 'players' });
+    for (const p of S.players.values()) list.append(el('div', { class: 'chip' + (p.online ? '' : ' off') }, p.name));
+    const autoBtn = el('button', { class: 'btn small ghost', onclick: () => { S.auto = !S.auto; localStorage.setItem('kq_auto', S.auto ? '1' : '0'); render(); } }, 'Automatisch doorgaan: ' + (S.auto ? 'aan' : 'uit'));
+    $screen.append(
+      el('div', { class: 'lobby' },
+        el('div', { class: 'qrbox' },
+          url ? qrImg(url) : el('div', { style: 'width:42vmin;height:42vmin;display:flex;align-items:center;justify-content:center;font-size:3vmin' }, 'Verbinden…'),
+          el('div', { class: 'code' }, S.code || '····'),
+          el('div', { class: 'url' }, url || '')
+        ),
+        el('div', {},
+          el('h1', {}, S.quiz.title || 'Kerst-quiz'),
+          el('div', { class: 'sub' }, 'Scan de QR-code met je telefoon en vul je naam in.'),
+          el('div', { class: 'sub', style: 'margin-top:1vh' }, S.quiz.questions.length + ' vragen · ' + S.players.size + ' speler' + (S.players.size === 1 ? '' : 's')),
+          list
+        )
+      ),
+      el('div', { class: 'bar' },
+        el('button', { class: 'btn small ghost', onclick: chime }, '🔊 Test geluid'),
+        el('button', { class: 'btn small ghost', onclick: fullscreen }, '⛶ Volledig scherm'),
+        autoBtn,
+        S.players.size ? el('button', { class: 'btn small ghost', onclick: newGame }, 'Spelers wissen') : null,
+        el('span', { class: 'grow' }),
+        primary('Start de quiz ▶', () => { chime(); next(); })
+      )
+    );
+  }
+
+  function renderQuestion() {
+    const q = S.quiz.questions[S.qi];
+    const opts = KQ.options(q);
+    const timerEl = el('div', { class: 'timer' }, '…');
+    const answeredEl = el('div', { class: 'answered' }, el('b', { id: 'acount' }, '0'), 'antwoorden');
+    const mediaBox = buildMedia(q, () => { if (q.mediaFirst && !S.open && S.phase === 'question') openAnswers(); });
+    const ans = el('div', { class: 'answers' }, opts.map((o, i) =>
+      el('div', { class: 'ans', style: 'background:' + KQ.COLORS[i] + (q.mediaFirst ? ';opacity:.25' : ''), id: 'ans' + i }, el('span', { class: 'sym' }, KQ.SYMBOLS[i]), el('span', {}, o))));
+    const autoLbl = el('span', { class: 'hint', id: 'autolbl' });
+    $screen.replaceChildren(
+      el('div', { class: 'qhead' }, el('span', {}, 'Vraag ' + (S.qi + 1) + ' / ' + S.quiz.questions.length), el('span', { id: 'qhint', class: 'hint' }, q.mediaFirst ? 'Kijk en luister goed…' : 'Lees de vraag…')),
+      el('div', { class: 'qtext' }, q.text),
+      el('div', { class: 'qmid' }, timerEl, mediaBox || el('div', { class: 'media' }, el('div', { style: 'font-size:22vmin' }, q.emoji || '🎁')), answeredEl),
+      ans,
+      el('div', { class: 'bar' }, autoLbl,
+        q.media && q.media.kind !== 'image' ? el('button', { class: 'btn small ghost', onclick: replayMedia }, '↺ Fragment opnieuw') : null,
+        el('span', { class: 'grow' }),
+        primary(q.mediaFirst ? 'Antwoorden openen' : 'Stop de tijd', () => { if (!S.open) openAnswers(); else endQuestion(); }, 'ghost'))
+    );
+  }
+  function updateAnswered() { const e = document.getElementById('acount'); if (e) e.textContent = S.answers.size; }
+
+  function startQuestion(i) {
+    stopMedia(); clearTimers();
+    S.qi = i; S.phase = 'question'; S.open = false; S.answers = new Map();
+    const q = S.quiz.questions[i];
+    renderQuestion(); broadcast(); save();
+    if (!q.mediaFirst) S.openDelay = setTimeout(openAnswers, 3000);
+    else if (!q.media || q.media.kind === 'image') S.openDelay = setTimeout(openAnswers, 5000);
+    else {
+      // vangnet: als het fragment niet start of niet eindigt, toch de antwoorden openen
+      const len = (Number(q.media.end) || 0) - (Number(q.media.start) || 0);
+      S.openDelay = setTimeout(openAnswers, ((len > 0 ? len : 30) + 12) * 1000);
+    }
+  }
+  function openAnswers() {
+    if (S.phase !== 'question' || S.open) return;
+    clearTimeout(S.openDelay);
+    const q = S.quiz.questions[S.qi];
+    S.open = true; S.openAt = Date.now();
+    const limit = Number(q.time) || Number(S.quiz.defaultTime) || 20;
+    S.limitMs = limit * 1000;
+    document.querySelectorAll('.ans').forEach(a => a.style.opacity = '');
+    const h = document.getElementById('qhint'); if (h) h.textContent = 'Kies je antwoord op je telefoon!';
+    const t = document.querySelector('.timer');
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((S.openAt + S.limitMs - Date.now()) / 1000));
+      if (t) t.textContent = left;
+      if (left <= 0) endQuestion();
+    };
+    tick(); S.timer = setInterval(tick, 250);
+    broadcast();
+  }
+  function endQuestion() {
+    if (S.phase !== 'question') return;
+    if (!S.open) { S.open = true; S.openAt = Date.now(); }
+    clearTimers(); S.open = false;
+    const q = S.quiz.questions[S.qi];
+    const correct = q.type === 'truefalse' ? (q.correct === 1 ? 1 : 0) : Number(q.correct) || 0;
+    const prevRank = new Map(ranking().map(([pid], i) => [pid, i + 1]));
+    for (const [pid, p] of S.players) { p.prevRank = prevRank.get(pid); p.last = 0; }
+    const counts = KQ.options(q).map(() => 0);
+    for (const [pid, a] of S.answers) {
+      counts[a.a]++;
+      a.ok = a.a === correct;
+      a.points = a.ok ? Math.round(500 + 500 * Math.max(0, 1 - a.ms / S.limitMs)) : 0;
+      const p = S.players.get(pid); if (p) { p.score += a.points; p.last = a.points; }
+    }
+    S.phase = 'reveal';
+    document.querySelectorAll('.ans').forEach((e, i) => {
+      e.classList.add(i === correct ? 'right' : 'wrong');
+      e.append(el('span', { class: 'cnt' }, counts[i] + '×'));
+    });
+    const t = document.querySelector('.timer'); if (t) t.textContent = '✓';
+    const h = document.getElementById('qhint'); if (h) h.textContent = 'Het goede antwoord is…';
+    const bar = document.querySelector('.bar');
+    const autoLbl = el('span', { class: 'hint' });
+    const extra = q.fact ? el('div', { class: 'fact' }, '💡 ' + q.fact) : null;
+    const replay = q.media && q.media.kind !== 'image' ? el('button', { class: 'btn small ghost', onclick: replayMedia }, '↺ Fragment opnieuw') : null;
+    if (q.media && q.media.hide) document.querySelectorAll('.cover').forEach(c => c.remove());
+    bar.replaceChildren(...[autoLbl, replay, el('span', { class: 'grow' }), primary('Volgende ▶', next)].filter(Boolean));
+    if (extra) bar.before(extra);
+    broadcast(); save();
+    autoAdvance(q.fact ? 12 : 8, autoLbl);
+  }
+
+  function renderBoard() {
+    const top = ranking().slice(0, 6);
+    const autoLbl = el('span', { class: 'hint' });
+    $screen.append(
+      el('div', { class: 'board' },
+        el('h2', {}, '🏆 Tussenstand'),
+        top.map(([pid, p], i) => {
+          const up = p.prevRank && p.prevRank > i + 1 ? el('span', { class: 'up' }, '▲' + (p.prevRank - (i + 1))) : null;
+          return el('div', { class: 'row', style: 'animation-delay:' + (i * 0.12) + 's' },
+            el('span', {}, (i + 1) + '. ' + p.name, up),
+            el('span', {}, p.score + (p.last ? '  (+' + p.last + ')' : '')));
+        }),
+        !top.length ? el('div', { class: 'sub' }, 'Nog geen spelers verbonden.') : null
+      ),
+      el('div', { class: 'bar' }, autoLbl,
+        el('button', { class: 'btn small ghost', onclick: newGame }, 'Nieuw spel'),
+        el('span', { class: 'grow' }),
+        primary(S.qi + 1 >= S.quiz.questions.length ? 'Uitslag ▶' : 'Volgende vraag ▶', next))
+    );
+    if (S.restored) { S.restored = false; autoLbl.textContent = 'Druk op OK om verder te gaan'; } else autoAdvance(8, autoLbl);
+  }
+
+  function renderEnd() {
+    const r = ranking();
+    const order = [1, 0, 2];
+    const heights = ['38vh', '28vh', '20vh'];
+    const cols = ['#e0a400', '#9aa7b0', '#b86b2e'];
+    $screen.append(
+      el('h1', { style: 'text-align:center' }, '🎄 Eindstand 🎄'),
+      el('div', { class: 'podium' }, order.filter(i => r[i]).map(i =>
+        el('div', { class: 'pod' },
+          el('div', { class: 'name' }, r[i][1].name),
+          el('div', { class: 'blk', style: `height:${heights[i]};background:${cols[i]};animation-delay:${(2 - i) * 0.6}s` }, (i + 1), el('small', {}, r[i][1].score + ' pt'))))),
+      el('div', { class: 'sub', style: 'text-align:center' }, r.slice(3).map(([, p], i) => (i + 4) + '. ' + p.name + ' (' + p.score + ')').join('   ·   ')),
+      el('div', { class: 'bar' }, el('span', { class: 'grow' }), primary('Nieuw spel', newGame, ''))
+    );
+    fanfare();
+  }
+
+  function next() {
+    clearTimers();
+    if (S.phase === 'lobby') { if (!S.quiz.questions.length) return; S.players.forEach(p => { p.score = 0; p.last = 0; }); startQuestion(0); return; }
+    if (S.phase === 'question') { if (!S.open) openAnswers(); else endQuestion(); return; }
+    if (S.phase === 'reveal') {
+      stopMedia();
+      if (S.qi + 1 >= S.quiz.questions.length) { S.phase = 'end'; render(); broadcast(); save(); return; }
+      S.phase = 'scoreboard'; render(); broadcast(); save(); return;
+    }
+    if (S.phase === 'scoreboard') {
+      if (S.qi + 1 >= S.quiz.questions.length) { S.phase = 'end'; render(); broadcast(); save(); return; }
+      startQuestion(S.qi + 1); return;
+    }
+  }
+
+  // ---------- geluid ----------
+  let actx;
+  function tone(freq, t0, dur, vol) {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, actx.currentTime + t0);
+    g.gain.linearRampToValueAtTime(vol || .25, actx.currentTime + t0 + .02);
+    g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + t0 + dur);
+    o.connect(g).connect(actx.destination); o.start(actx.currentTime + t0); o.stop(actx.currentTime + t0 + dur + .05);
+  }
+  function chime() { try { [1319, 1568, 2093].forEach((f, i) => tone(f, i * .12, .6)); } catch (e) {} }
+  function fanfare() { try { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .16, .5, .3)); } catch (e) {} }
+  function fullscreen() { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); }
+
+  document.addEventListener('keydown', e => {
+    if (['Enter', ' ', 'MediaPlayPause', 'MediaFastForward'].includes(e.key) || e.keyCode === 179 || e.keyCode === 228) {
+      const f = document.activeElement;
+      if (f && f.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return; // knop handelt het zelf af
+      e.preventDefault(); next();
+    }
+    if (e.key === 'ArrowDown' && S.autoTimer) { clearInterval(S.autoTimer); S.autoTimer = null; toast('Automatisch doorgaan gepauzeerd'); }
+  });
+
+  // ---------- start ----------
+  (async function init() {
+    try { S.quiz = await KQ.loadQuiz(); } catch (e) { $screen.replaceChildren(el('div', { class: 'board' }, el('h2', {}, 'Kon quiz.json niet laden'))); return; }
+    const restored = restore();
+    if (restored && S.phase === 'scoreboard') S.restored = true;
+    if (S.restored) toast('Vorig spel hersteld. Spelers worden automatisch opnieuw verbonden.', 7000);
+    render();
+    startPeer();
+  })();
+})();
