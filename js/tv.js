@@ -394,6 +394,7 @@
     const q = S.quiz.questions[i];
     S.shownAt = Date.now();
     renderQuestion(); broadcast(); save();
+    setTimeout(preloadNext, 4000); // volgend YouTube-fragment alvast (stil) laden, zodat eventuele reclame nu al loopt
     const playable = q.media && ['youtube', 'audio', 'video'].includes(q.media.kind);
     if (!q.mediaFirst && !playable) S.openDelay = setTimeout(openAnswers, 3000);
     else if (!q.mediaFirst) { const h = document.getElementById('qhint'); if (h) h.textContent = 'Fragment laden…'; S.openDelay = setTimeout(openAnswers, 30000); }
