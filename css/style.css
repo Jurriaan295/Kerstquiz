@@ -160,3 +160,5 @@ body.editorbody { overflow: auto; background: #0d2a22; }
 .ptimer #tleft { position: relative; color: #3a1d00; }
 .ptimer.wait { font-size: 15px; }
 .pbtn.dim { opacity: .35; }
+.startcd { margin-top: 2vh; font-size: 4.5vmin; font-weight: bold; color: #ffd24a; }
+.startcd b { font-size: 9vmin; display: inline-block; min-width: 1.5em; text-align: center; animation: pop .3s; }

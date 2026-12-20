@@ -3,9 +3,9 @@
   const $app = document.getElementById('app');
   const params = new URLSearchParams(location.search);
   let code = (params.get('c') || localStorage.getItem('kq_code') || '').toUpperCase().replace(/[^A-Z]/g, '');
-  let name = localStorage.getItem('kq_name') || '';
-  let pid = localStorage.getItem('kq_pid');
-  if (!pid) { pid = 'p' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('kq_pid', pid); }
+  // wie ben jij? 0 = eerste speler (Jildou), 1 = tweede (Siemen); onthouden per tv-code
+  let who = localStorage.getItem('kq_code') === code && localStorage.getItem('kq_who') !== null ? Number(localStorage.getItem('kq_who')) : null;
+  function joinMsg() { return { t: 'join', pid: 'p' + who, who, name: '' }; }
 
   let peer = null, conn = null, last = null, joined = false, retry = null, sentFor = -1;
 
@@ -13,20 +13,18 @@
 
   function joinForm(err) {
     const ci = el('input', { placeholder: 'Code van de tv', maxlength: '6', autocapitalize: 'characters', value: code });
-    const ni = el('input', { placeholder: 'Jouw naam', maxlength: '18', value: name, autocomplete: 'nickname' });
     const go = () => {
-      code = ci.value.toUpperCase().replace(/[^A-Z]/g, ''); name = ni.value.trim();
-      if (!code || !name) { joinForm('Vul de code en je naam in.'); return; }
-      localStorage.setItem('kq_code', code); localStorage.setItem('kq_name', name);
+      code = ci.value.toUpperCase().replace(/[^A-Z]/g, '');
+      if (!code) { joinForm('Vul de code van de tv in.'); return; }
+      if (localStorage.getItem('kq_code') !== code) { who = null; localStorage.removeItem('kq_who'); }
+      localStorage.setItem('kq_code', code);
       connect();
     };
-    ni.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    ci.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
     screen(el('div', { class: 'card' },
       err ? el('p', { style: 'color:#ffb3b3' }, err) : null,
-      params.get('c') ? null : ci, ni,
-      el('button', { class: 'btn green', onclick: go }, 'Meedoen!')));
-    if (params.get('c')) ci.value = code;
-    setTimeout(() => (params.get('c') || code ? ni : ci).focus(), 100);
+      ci, el('button', { class: 'btn green', onclick: go }, 'Meedoen!')));
+    setTimeout(() => ci.focus(), 100);
   }
 
   function waiting(t) { screen(el('div', { class: 'result wait' }, el('div', { class: 'big' }, '⏳'), el('h2', {}, t))); }
@@ -40,7 +38,7 @@
       peer.on('error', err => {
         if (err.type === 'peer-unavailable') {
           if (joined) { waiting('Verbinding met de tv kwijt, opnieuw proberen…'); retry = setTimeout(openConn, 3000); }
-          else joinForm('Geen tv gevonden met code ' + code + '. Klopt de code?');
+          else { params.delete('c'); joinForm('Geen tv gevonden met code ' + code + '. Klopt de code?'); }
           return;
         }
         if (err.type === 'browser-incompatible') { joinForm('Deze browser werkt niet. Probeer Chrome of Safari.'); return; }
@@ -54,7 +52,7 @@
     if (conn) try { conn.close(); } catch (e) {}
     const c = peer.connect(KQ.PREFIX + code, { reliable: true });
     conn = c;
-    c.on('open', () => c.send({ t: 'join', pid, name }));
+    c.on('open', () => c.send(who === 0 || who === 1 ? joinMsg() : { t: 'hello' }));
     c.on('data', d => { if (c === conn) onData(d); });
     c.on('close', () => { if (c === conn) lost(); });
     c.on('error', () => { if (c === conn) lost(); });
@@ -82,6 +80,7 @@
   }
   // tv stuurt elke 2 s de stand; horen we >7 s niets, dan meteen opnieuw verbinden
   setInterval(() => { if (joined && lastSeen && Date.now() - lastSeen > 7000 && document.visibilityState === 'visible') { lastSeen = Date.now(); lastKey = ''; peer && peer.open ? openConn() : connect(); } }, 1000);
+  setInterval(() => { const e = document.getElementById('startcd'); if (e && deadline) e.textContent = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); }, 200);
   // aftelbalk gelijk met de tv
   setInterval(() => { const b = document.getElementById('tbar'); if (!b || !last || !last.limit) return; const left = Math.max(0, deadline - Date.now()); b.style.width = (left / last.limit * 100) + '%'; const t = document.getElementById('tleft'); if (t) t.textContent = Math.ceil(left / 1000); }, 100);
 
@@ -90,6 +89,14 @@
     const t = teamOf(d);
     return el('div', { class: 'status' }, el('span', {}, '👤 ' + d.name), t ? el('span', { style: 'background:' + t.color + ';padding:2px 8px;border-radius:8px' }, t.icon + ' ' + t.name) : null, el('span', {}, d.score + ' punten'));
   }
+  function pickPlayer(d) {
+    joined = true;
+    screen(el('div', { class: 'card' }, el('h2', { style: 'margin:4px 0' }, 'Wie ben jij?'),
+      el('div', { class: 'teampick' }, d.teams.map((t, i) => el('button', { class: 'pbtn', style: 'background:' + t.color, onclick: () => {
+        who = i; localStorage.setItem('kq_who', String(i)); localStorage.setItem('kq_code', code);
+        lastKey = ''; conn && conn.open && conn.send(joinMsg());
+      } }, el('span', { class: 'sym' }, t.icon), el('span', {}, 'Ik ben ' + t.player))))));
+  }
   function pickTeam(d) {
     screen(status(d), el('div', { class: 'card' }, el('h2', { style: 'margin:4px 0' }, 'Kies je team'),
       el('div', { class: 'teampick' }, d.teams.map((t, i) => el('button', { class: 'pbtn', style: 'background:' + t.color, onclick: () => { conn && conn.open && conn.send({ t: 'team', team: i }); } },
@@ -97,11 +104,12 @@
   }
 
   function render(d) {
+    if (d.phase === 'pickplayer') { pickPlayer(d); return; }
     if (d.phase === 'pickteam') { pickTeam(d); return; }
     if (d.phase === 'lobby' || d.phase === 'intro') {
       const t = teamOf(d);
-      screen(status(d), el('div', { class: 'result wait', style: t ? 'background:' + t.color : '' }, el('div', { class: 'big' }, t ? t.icon : '🎅'), el('h2', {}, 'Je zit in ' + (t ? t.name : 'de quiz') + '!'), el('p', {}, 'Kijk op de tv. De quiz begint zo.')),
-        el('button', { class: 'btn ghost', style: 'margin-top:12px', onclick: () => pickTeam(d) }, 'Ander team kiezen'));
+      screen(status(d), el('div', { class: 'result wait', style: t ? 'background:' + t.color : '' }, el('div', { class: 'big' }, t ? t.icon : '🎅'), el('h2', {}, 'Hoi ' + d.name + '!'), d.starting ? el('p', { style: 'font-size:22px;font-weight:bold' }, 'Het spel begint over ', el('span', { id: 'startcd' }, '15')) : el('p', {}, 'Wachten op de andere speler…')),
+        el('button', { class: 'btn ghost', style: 'margin-top:12px', onclick: () => { who = null; localStorage.removeItem('kq_who'); lastKey = ''; conn && conn.open && conn.send({ t: 'hello' }); } }, 'Ik ben iemand anders'));
       return;
     }
     if (d.phase === 'round') {
@@ -155,6 +163,6 @@
   KQ.keepAwake();
   document.addEventListener('pointerdown', () => KQ.fullscreen(), true);
 
-  if (code && name && params.get('c') && localStorage.getItem('kq_code') === code) connect();
+  if (code && params.get('c')) { if (localStorage.getItem('kq_code') !== code) { who = null; localStorage.removeItem('kq_who'); } localStorage.setItem('kq_code', code); connect(); }
   else joinForm();
 })();

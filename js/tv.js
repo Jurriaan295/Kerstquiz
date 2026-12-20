@@ -73,29 +73,37 @@
   }
   function dropConn(conn) {
     for (const p of S.players.values()) if (p.conn === conn) { p.online = false; p.conn = null; }
-    if (S.phase === 'lobby') render();
+    if (S.phase === 'lobby') { render(); checkAutoStart(); }
   }
   function send(p, msg) { if (p && p.conn && p.conn.open) try { p.conn.send(msg); } catch (e) {} }
 
   function handle(conn, d) {
     if (!d || typeof d !== 'object') return;
+    if (d.t === 'hello') {
+      const T = teams();
+      try { conn.send({ t: 'state', phase: 'pickplayer', teams: T.map(x => ({ name: x.name, color: x.color, icon: x.icon, player: x.player })) }); } catch (e) {}
+      return;
+    }
     if (d.t === 'join') {
       const pid = String(d.pid || '').slice(0, 40);
       let name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 18) || 'Speler';
       if (!pid) return;
+      const who = d.who === 0 || d.who === 1 ? d.who : null;
+      if (who !== null) { name = teams()[who].player; if (S.players.has(pid)) { const q = S.players.get(pid); q.name = name; q.team = who; } }
       let p = S.players.get(pid);
       if (!p) {
         // naam dubbel? voeg nummer toe
         const names = new Set([...S.players.values()].map(x => x.name.toLowerCase()));
         let n = name, k = 2; while (names.has(n.toLowerCase())) n = name + ' ' + k++;
-        p = { name: n, score: 0, online: true, last: 0 };
+        p = { name: who !== null ? name : n, score: 0, online: true, last: 0 };
+        if (who !== null) p.team = who;
         S.players.set(pid, p);
       }
       if (p.conn && p.conn !== conn) try { p.conn.close(); } catch (e) {}
       p.conn = conn; p.online = true; conn.pid = pid;
       sendState(pid);
       save();
-      if (S.phase === 'lobby') render();
+      if (S.phase === 'lobby') { render(); checkAutoStart(); }
       else if (S.phase === 'question') updateAnswered();
       return;
     }
@@ -168,7 +176,7 @@
     return [
       Object.assign({ name: 'Team Jildou', color: '#d62839', icon: '🎅' }, t[0] || {}),
       Object.assign({ name: 'Team Siemen', color: '#1f6fd1', icon: '⛪' }, t[1] || {})
-    ];
+    ].map(x => Object.assign({ player: String(x.name).replace(/^Team\s+/i, '') }, x));
   }
   // teamscore: totaal bij gelijke teams, anders gemiddelde per speler (eerlijk bij 2 tegen 3)
   function teamScores() {
@@ -182,7 +190,7 @@
   function sendState(pid) {
     const p = S.players.get(pid); if (!p) return;
     const T = teams();
-    const base = { t: 'state', name: p.name, score: p.score, rank: rankOf(pid), players: S.players.size, title: S.quiz && S.quiz.title, teams: T.map(x => ({ name: x.name, color: x.color, icon: x.icon })), team: p.team };
+    const base = { t: 'state', name: p.name, score: p.score, rank: rankOf(pid), players: S.players.size, title: S.quiz && S.quiz.title, teams: T.map(x => ({ name: x.name, color: x.color, icon: x.icon, player: x.player })), team: p.team };
     if (p.team !== 0 && p.team !== 1) { send(p, Object.assign(base, { phase: 'pickteam' })); return; }
     if (S.phase === 'end') { const ts = teamScores(); base.teamScores = ts.score; }
     if (S.phase === 'round') { const r = roundOf(S.roundQi); send(p, Object.assign(base, { phase: 'round', round: r, roundTitle: roundInfo(r).title })); return; }
@@ -193,7 +201,7 @@
       const a = S.answers.get(pid);
       send(p, Object.assign(base, { phase: 'reveal', answered: !!a, correct: !!(a && a.ok), points: a ? a.points : 0, qi: S.qi, total: S.quiz.questions.length }));
     } else {
-      send(p, Object.assign(base, { phase: S.phase }));
+      send(p, Object.assign(base, { phase: S.phase }, S.phase === 'lobby' && S.startAt ? { endsIn: Math.max(0, S.startAt - Date.now()), starting: true } : {}));
     }
   }
   function broadcast() { for (const pid of S.players.keys()) sendState(pid); }
@@ -373,9 +381,26 @@
           el('span', { class: 'tname', style: 'background:' + T[1].color }, T[1].name))),
       el('div', { class: 'bar' },
         el('button', { class: 'btn small ghost', onclick: fullscreen }, '⛶ Volledig scherm'),
-        el('span', { class: 'grow' }),
-        primary('Naar de inschrijving ▶', () => { chime(); next(); }))
+        el('span', { class: 'grow' }))
     );
+    clearTimeout(S.introTimer);
+    S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, 20000); // na 20 s vanzelf naar de inschrijving
+  }
+
+  // zodra beide spelers gekozen hebben: 15 s aftellen en dan vanzelf starten
+  function checkAutoStart() {
+    const ready = [0, 1].every(t => [...S.players.values()].some(p => p.team === t && p.online));
+    if (S.phase !== 'lobby') { clearInterval(S.startTick); S.startAt = 0; return; }
+    if (ready && !S.startAt) {
+      S.startAt = Date.now() + 15000;
+      S.startTick = setInterval(() => {
+        if (S.phase !== 'lobby') { clearInterval(S.startTick); S.startAt = 0; return; }
+        const left = Math.ceil((S.startAt - Date.now()) / 1000);
+        const e = document.getElementById('startcd'); if (e) e.textContent = Math.max(0, left);
+        if (left <= 0) { clearInterval(S.startTick); S.startAt = 0; chime(); next(); }
+      }, 250);
+      broadcast(); render();
+    } else if (!ready && S.startAt) { clearInterval(S.startTick); S.startAt = 0; broadcast(); render(); }
   }
 
   function renderLobby() {
@@ -394,10 +419,11 @@
         ),
         el('div', {},
           el('h1', {}, S.quiz.title || 'Kerst-quiz'),
-          el('div', { class: 'sub' }, 'Scan de QR-code, vul je naam in en kies je team.'),
+          el('div', { class: 'sub' }, 'Scan de QR-code en kies wie je bent.'),
           el('div', { class: 'sub', style: 'margin-top:1vh' }, S.quiz.questions.length + ' vragen · ' + S.players.size + ' speler' + (S.players.size === 1 ? '' : 's')),
           list,
-          noTeam.length ? el('div', { class: 'hint', style: 'margin-top:1vh' }, 'Nog team kiezen: ' + noTeam.map(p => p.name).join(', ')) : null
+          noTeam.length ? el('div', { class: 'hint', style: 'margin-top:1vh' }, 'Nog team kiezen: ' + noTeam.map(p => p.name).join(', ')) : null,
+          S.startAt ? el('div', { class: 'startcd' }, 'Het spel begint over ', el('b', { id: 'startcd' }, Math.max(0, Math.ceil((S.startAt - Date.now()) / 1000)))) : null
         )
       ),
       el('div', { class: 'bar' },
@@ -605,7 +631,7 @@
   function lighten(hex) { return hex === '#d62839' ? '#ff8a96' : hex === '#1f6fd1' ? '#8cc0ff' : '#fff'; }
 
   function next() {
-    if (S.phase === 'intro') { S.phase = 'lobby'; render(); save(); return; }
+    if (S.phase === 'intro') { S.phase = 'lobby'; render(); save(); checkAutoStart(); return; }
     if (S.phase === 'round') { startQuestion(S.roundQi, true); return; }
     clearTimers();
     if (S.phase === 'lobby') { if (!S.quiz.questions.length) return; S.players.forEach(p => { p.score = 0; p.last = 0; }); startQuestion(0); return; }
@@ -656,6 +682,9 @@
     startPeer();
     preloadNext();
     KQ.keepAwake();
+    // volledig scherm: browsers staan dit alleen toe na een druk op een knop, dus bij de eerste toets/klik
+    KQ.fullscreen();
+    ['keydown', 'pointerdown'].forEach(ev => document.addEventListener(ev, () => KQ.fullscreen(), true));
     setInterval(broadcast, 2000); // telefoons die een bericht misten lopen zo weer gelijk
     KQ.watchVersion(() => ['intro', 'lobby', 'end'].includes(S.phase));
   })();
