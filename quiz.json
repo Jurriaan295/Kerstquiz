@@ -15,168 +15,82 @@
  ],
  "questions": [
   {
-   "text": "Op welke datum is pakjesavond?",
-   "type": "multiple",
-   "options": [
-    "4 december",
-    "5 december",
-    "6 december",
-    "24 december"
-   ],
-   "correct": 1,
-   "emoji": "🎁",
-   "fact": "Op 6 december is het de naamdag van Sint-Nicolaas; de avond ervoor is pakjesavond.",
-   "round": 1
-  },
-  {
-   "text": "Hoe heet het paard van Sinterklaas sinds 2019?",
+   "text": "Hoe heet het huidige paard van Sinterklaas?",
    "type": "multiple",
    "options": [
     "Amerigo",
     "Ozosnel",
     "Slechtweervandaag",
-    "Blixem"
+    "Pepernoot"
    ],
    "correct": 1,
-   "emoji": "🐴",
-   "fact": "Amerigo ging in 2019 met pensioen. Ozosnel nam het over.",
-   "round": 1
+   "round": 1,
+   "emoji": "🐴"
   },
   {
-   "text": "Uit welk land komt de traditie van de versierde kerstboom?",
+   "text": "In welk huidig land woonde de oorspronkelijke Sint-Nicolaas?",
    "type": "multiple",
    "options": [
-    "Engeland",
-    "Duitsland",
-    "Zweden",
-    "Verenigde Staten"
+    "Spanje",
+    "Griekenland",
+    "Turkije",
+    "Italië"
    ],
-   "correct": 1,
-   "emoji": "🎄",
-   "round": 1
+   "correct": 2,
+   "round": 1,
+   "emoji": "🗺️"
   },
   {
-   "text": "Sinterklaas is de patroonheilige van Amsterdam.",
-   "type": "truefalse",
+   "text": "Welk beroep had de oorspronkelijke Sint-Nicolaas?",
+   "type": "multiple",
+   "options": [
+    "Bisschop",
+    "Koning",
+    "Koopman",
+    "Burgemeester"
+   ],
    "correct": 0,
-   "emoji": "⛪",
-   "fact": "Waar! Hij is ook de beschermheilige van zeelieden en kinderen.",
-   "round": 1
+   "round": 1,
+   "emoji": "⛪"
   },
   {
-   "text": "Hoeveel rendieren trekken de slee van de Kerstman (zonder Rudolf)?",
+   "text": "Hoeveel rendieren trokken oorspronkelijk de slee van de Kerstman, voordat Rudolph erbij kwam?",
    "type": "multiple",
    "options": [
     "6",
     "8",
-    "10",
+    "9",
     "12"
    ],
    "correct": 1,
-   "emoji": "🦌",
-   "round": 1
+   "round": 1,
+   "emoji": "🦌"
   },
   {
-   "text": "Welk snoepgoed hoort NIET bij Sinterklaas?",
+   "text": "Welk bedrijf maakte de moderne afbeelding van de Kerstman wereldwijd populair?",
    "type": "multiple",
    "options": [
-    "Kruidnoten",
-    "Marsepein",
-    "Oliebollen",
-    "Chocoladeletters"
-   ],
-   "correct": 2,
-   "emoji": "🍬",
-   "fact": "Oliebollen eten we met oud en nieuw.",
-   "round": 1
-  },
-  {
-   "text": "De rode Kerstman is bedacht door Coca-Cola.",
-   "type": "truefalse",
-   "correct": 1,
-   "emoji": "🥤",
-   "fact": "Niet waar! Er bestonden al lang rode kerstmannen voordat Coca-Cola in 1931 zijn reclames maakte.",
-   "round": 1
-  },
-  {
-   "text": "Hoe heet de boot waarmee Sinterklaas aankomt?",
-   "type": "multiple",
-   "options": [
-    "Pakjesboot 12",
-    "Stoomboot 5",
-    "De Spanjaard",
-    "Zeemeeuw 1"
+    "Coca-Cola",
+    "McDonald's",
+    "Disney",
+    "Pepsi"
    ],
    "correct": 0,
-   "emoji": "🚢",
-   "round": 1
+   "round": 1,
+   "emoji": "🥤"
   },
   {
-   "text": "Welke vogel wordt in Engeland traditioneel met kerst gegeten?",
+   "text": "Waar komt de Amerikaanse naam Santa Claus oorspronkelijk vandaan?",
    "type": "multiple",
    "options": [
-    "Eend",
-    "Gans",
-    "Kalkoen",
-    "Fazant"
-   ],
-   "correct": 2,
-   "emoji": "🍗",
-   "round": 1
-  },
-  {
-   "text": "Wat is de best verkochte single aller tijden?",
-   "type": "multiple",
-   "options": [
-    "Last Christmas",
-    "White Christmas",
-    "Jingle Bells",
-    "All I Want for Christmas Is You"
+    "Een Duitse speelgoedmaker",
+    "Het Nederlandse Sinterklaas",
+    "Een Italiaanse heilige genaamd Claus",
+    "Een Scandinavische koning"
    ],
    "correct": 1,
-   "emoji": "💿",
-   "fact": "White Christmas van Bing Crosby: naar schatting meer dan 50 miljoen exemplaren.",
-   "round": 1
-  },
-  {
-   "text": "Hoe heet de hond van de Grinch?",
-   "type": "multiple",
-   "options": [
-    "Max",
-    "Buddy",
-    "Rex",
-    "Snowy"
-   ],
-   "correct": 0,
-   "emoji": "🐶",
-   "round": 1
-  },
-  {
-   "text": "Wat stop je traditioneel in je schoen voor het paard van Sinterklaas?",
-   "type": "multiple",
-   "options": [
-    "Een appel",
-    "Een wortel",
-    "Een suikerklontje",
-    "Hooi"
-   ],
-   "correct": 1,
-   "emoji": "🥕",
-   "round": 1
-  },
-  {
-   "text": "Waar woont Sinterklaas volgens het verhaal?",
-   "type": "multiple",
-   "options": [
-    "Turkije",
-    "Italië",
-    "Spanje",
-    "Lapland"
-   ],
-   "correct": 2,
-   "emoji": "🇪🇸",
-   "fact": "De echte Sint-Nicolaas was bisschop van Myra, in het huidige Turkije.",
-   "round": 1
+   "round": 1,
+   "emoji": "🎅"
   },
   {
    "text": "🎵 Welk Sinterklaasliedje hoor je?",
