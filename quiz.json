@@ -93,144 +93,55 @@
    "emoji": "🎅"
   },
   {
-   "text": "🎵 Welk Sinterklaasliedje hoor je?",
+   "text": "🎵 Welk kerstlied hoor je?",
    "type": "multiple",
    "options": [
-    "Hoor wie klopt daar kinderen",
-    "Zie ginds komt de stoomboot",
-    "Sinterklaas kapoentje",
-    "Sinterklaasje kom maar binnen"
-   ],
-   "correct": 1,
-   "media": {
-    "kind": "youtube",
-    "id": "LRzw9IDRe4k",
-    "start": 5,
-    "end": 20,
-    "hide": true
-   },
-   "round": 2
-  },
-  {
-   "text": "🎵 Wie zingt dit kerstnummer?",
-   "type": "multiple",
-   "options": [
-    "Whitney Houston",
-    "Celine Dion",
-    "Mariah Carey",
-    "Ariana Grande"
+    "Stille nacht",
+    "O Holy Night",
+    "The First Noel",
+    "Joy to the World"
    ],
    "correct": 2,
+   "round": 2,
    "media": {
-    "kind": "youtube",
-    "id": "aAkMkVFwAoo",
-    "start": 55,
-    "end": 72,
+    "kind": "audio",
+    "src": "media/muziek/kerst-13-the-first-noel.mp3",
     "hide": true
-   },
-   "fact": "All I Want for Christmas Is You (1994) komt elk jaar weer de hitlijsten in.",
-   "round": 2
+   }
   },
   {
-   "text": "🎵 Welke band hoor je hier?",
+   "text": "🎵 Welk kerstlied hoor je?",
    "type": "multiple",
    "options": [
-    "Duran Duran",
-    "Wham!",
-    "Spandau Ballet",
-    "Culture Club"
-   ],
-   "correct": 1,
-   "media": {
-    "kind": "youtube",
-    "id": "E8gmARGvPlI",
-    "start": 5,
-    "end": 22,
-    "hide": true
-   },
-   "fact": "Last Christmas van Wham! kwam uit in 1984.",
-   "round": 2
-  },
-  {
-   "text": "🎵 Hoe heet dit nummer?",
-   "type": "multiple",
-   "options": [
-    "Driving Home for Christmas",
-    "Do They Know It's Christmas",
-    "Merry Christmas Everyone",
-    "Step Into Christmas"
+    "O dennenboom",
+    "Midden in de winternacht",
+    "Jingle Bells",
+    "Deck the Halls"
    ],
    "correct": 0,
+   "round": 2,
    "media": {
-    "kind": "youtube",
-    "id": "a7q_r2mYlig",
-    "start": 20,
-    "end": 38,
+    "kind": "audio",
+    "src": "media/muziek/kerst-03-o-dennenboom.mp3",
     "hide": true
-   },
-   "fact": "Chris Rea schreef het nummer al in 1978 tijdens een lange autorit naar huis.",
-   "round": 2
+   }
   },
   {
-   "text": "🎵 Wie zingt dit?",
+   "text": "🎵 Welk kerstlied hoor je?",
    "type": "multiple",
    "options": [
-    "Elvis Presley",
-    "Shakin' Stevens",
-    "Cliff Richard",
-    "Paul McCartney"
+    "Hark! The Herald Angels Sing",
+    "Komt allen tezamen",
+    "We Three Kings",
+    "Joy to the World"
    ],
-   "correct": 1,
+   "correct": 3,
+   "round": 2,
    "media": {
-    "kind": "youtube",
-    "id": "N-PyWfVkjZc",
-    "start": 10,
-    "end": 27,
+    "kind": "audio",
+    "src": "media/muziek/kerst-09-joy-to-the-world.mp3",
     "hide": true
-   },
-   "fact": "Merry Christmas Everyone was in 1985 een nummer 1-hit in Engeland.",
-   "round": 2
-  },
-  {
-   "text": "🎵 In welk jaar kwam dit nummer uit?",
-   "type": "multiple",
-   "options": [
-    "1957",
-    "1964",
-    "1971",
-    "1979"
-   ],
-   "correct": 0,
-   "media": {
-    "kind": "youtube",
-    "id": "itcMLwMEeMQ",
-    "start": 3,
-    "end": 20,
-    "hide": true
-   },
-   "fact": "Jingle Bell Rock van Bobby Helms is uit 1957.",
-   "round": 2
-  },
-  {
-   "text": "🎵 Wat betekent de titel van dit nummer?",
-   "type": "multiple",
-   "options": [
-    "Vrolijk Kerstfeest",
-    "Stille Nacht",
-    "Gelukkig Nieuwjaar",
-    "Witte Kerst"
-   ],
-   "correct": 0,
-   "media": {
-    "kind": "youtube",
-    "id": "N8NcQzMQN_U",
-    "start": 0,
-    "end": 18,
-    "hide": true
-   },
-   "time": 15,
-   "fact": "Feliz Navidad van José Feliciano, uit 1970.",
-   "round": 2
+   }
   },
   {
    "text": "Raad de kerstfilm!",
