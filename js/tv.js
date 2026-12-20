@@ -407,7 +407,22 @@
         el('span', { class: 'grow' }))
     );
     clearTimeout(S.introTimer);
-    S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, 20000); // na 20 s vanzelf naar de inschrijving
+    // intromuziek; als die afgelopen is gaat het vanzelf naar de inschrijving
+    const src = S.quiz.introMusic === undefined ? 'media/intro.mp3' : S.quiz.introMusic;
+    if (!src) { S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, 20000); return; }
+    const a = S.introAudio || (S.introAudio = new Audio());
+    a.src = src; a.currentTime = 0;
+    a.onended = () => { if (S.phase === 'intro') S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, 800); };
+    const hint = el('div', { class: 'presshint hidden' }, '▶ Druk op OK om te beginnen');
+    document.querySelector('.intro').append(hint);
+    const start = () => a.play().then(() => hint.classList.add('hidden')).catch(() => {
+      // browser blokkeert geluid tot er een knop is ingedrukt: wacht op de eerste druk op OK
+      hint.classList.remove('hidden');
+      const go = () => { S.introSwallow = true; setTimeout(() => { S.introSwallow = false; }, 300); document.removeEventListener('keydown', go, true); document.removeEventListener('pointerdown', go, true); if (S.phase === 'intro') { a.currentTime = 0; start(); } };
+      document.addEventListener('keydown', go, true); document.addEventListener('pointerdown', go, true);
+    });
+    a.onerror = () => { if (S.phase === 'intro') S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, 20000); };
+    start();
   }
 
   // zodra beide spelers gekozen hebben: 15 s aftellen en dan vanzelf starten
@@ -679,7 +694,7 @@
   }
 
   function next() {
-    if (S.phase === 'intro') { S.phase = 'lobby'; render(); save(); checkAutoStart(); return; }
+    if (S.phase === 'intro') { if (S.introAudio) S.introAudio.pause(); S.phase = 'lobby'; render(); save(); checkAutoStart(); return; }
     if (S.phase === 'round') { startQuestion(S.roundQi, true); return; }
     clearTimers();
     if (S.phase === 'lobby') { if (!S.quiz.questions.length) return; S.players.forEach(p => { p.score = 0; p.last = 0; }); startQuestion(0); return; }
@@ -715,6 +730,7 @@
   function fullscreen() { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); }
 
   document.addEventListener('keydown', e => {
+    if (S.introSwallow) return; // deze druk op OK startte alleen de intromuziek
     if (['Enter', ' ', 'MediaPlayPause', 'MediaFastForward'].includes(e.key) || e.keyCode === 179 || e.keyCode === 228) {
       const f = document.activeElement;
       if (f && f.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return; // knop handelt het zelf af
