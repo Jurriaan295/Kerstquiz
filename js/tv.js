@@ -165,8 +165,8 @@
   function teams() {
     const t = (S.quiz && Array.isArray(S.quiz.teams) && S.quiz.teams.length === 2) ? S.quiz.teams : [];
     return [
-      Object.assign({ name: 'Team Kerst', color: '#d62839', icon: '🎅' }, t[0] || {}),
-      Object.assign({ name: 'Team Sint', color: '#1f6fd1', icon: '⛪' }, t[1] || {})
+      Object.assign({ name: 'Team Jildou', color: '#d62839', icon: '🎅' }, t[0] || {}),
+      Object.assign({ name: 'Team Siemen', color: '#1f6fd1', icon: '⛪' }, t[1] || {})
     ];
   }
   // teamscore: totaal bij gelijke teams, anders gemiddelde per speler (eerlijk bij 2 tegen 3)

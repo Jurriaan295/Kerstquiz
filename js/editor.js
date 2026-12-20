@@ -203,7 +203,7 @@
     $app.replaceChildren(
       el('h1', {}, '✏️ Quiz-editor'),
       title,
-      (() => { if (!Array.isArray(quiz.teams) || quiz.teams.length !== 2) quiz.teams = [{ name: 'Team Kerst', color: '#d62839', icon: '🎅' }, { name: 'Team Sint', color: '#1f6fd1', icon: '⛪' }];
+      (() => { if (!Array.isArray(quiz.teams) || quiz.teams.length !== 2) quiz.teams = [{ name: 'Team Jildou', color: '#d62839', icon: '🎅' }, { name: 'Team Siemen', color: '#1f6fd1', icon: '⛪' }];
         return el('div', { class: 'grid3' }, 'Teams:', field(quiz.teams[0], 'name', { size: '14' }), 'tegen', field(quiz.teams[1], 'name', { size: '14' })); })(),
       el('div', { class: 'grid3' }, el('label', {}, 'Standaardtijd per vraag: ', field(quiz, 'defaultTime', { size: '3' }, num), ' s'),
         el('span', { class: 'mini' }, 'Tip: kies per vraag een mp3 of mp4 van je computer. Met "Stuur naar tv" gaan die direct naar de tv (niet openbaar op internet).')),
