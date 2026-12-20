@@ -542,11 +542,15 @@
 
   function teamBar() {
     const T = teams(), ts = teamScores();
-    const tot = Math.max(1, ts.score[0] + ts.score[1]);
-    const pct = Math.round(ts.score[0] / tot * 100);
+    const tot = ts.score[0] + ts.score[1];
+    const pct = tot ? Math.max(4, Math.min(96, Math.round(ts.score[0] / tot * 100))) : 50;
     return el('div', { class: 'teambar' },
-      el('div', { class: 'tb', style: 'width:' + Math.max(12, Math.min(88, pct)) + '%;background:' + T[0].color }, T[0].icon + ' ' + T[0].name + '  ' + ts.score[0]),
-      el('div', { class: 'tb', style: 'flex:1;background:' + T[1].color + ';justify-content:flex-end' }, ts.score[1] + '  ' + T[1].name + ' ' + T[1].icon),
+      el('div', { class: 'tblabels' },
+        el('span', { class: 'tbl', style: 'background:' + T[0].color }, T[0].icon + ' ' + T[0].name, el('b', {}, ts.score[0])),
+        el('span', { class: 'tbl', style: 'background:' + T[1].color }, el('b', {}, ts.score[1]), T[1].name + ' ' + T[1].icon)),
+      el('div', { class: 'tbtrack' },
+        el('div', { class: 'tbfill', style: 'width:' + pct + '%;background:' + T[0].color }),
+        el('div', { class: 'tbfill', style: 'flex:1;background:' + T[1].color })),
       ts.avg ? el('div', { class: 'tbnote' }, 'gemiddeld per speler, de teams zijn niet even groot') : null);
   }
 
@@ -651,6 +655,7 @@
     render();
     startPeer();
     preloadNext();
+    KQ.keepAwake();
     KQ.watchVersion(() => ['intro', 'lobby', 'end'].includes(S.phase));
   })();
 })();

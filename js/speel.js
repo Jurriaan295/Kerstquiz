@@ -141,6 +141,10 @@
     render(Object.assign({}, last, { answered: true }));
   }
 
+  // volledig scherm + scherm aan: bij elke tik (browsers staan dit alleen toe na een tik)
+  KQ.keepAwake();
+  document.addEventListener('pointerdown', () => KQ.fullscreen(), true);
+
   if (code && name && params.get('c') && localStorage.getItem('kq_code') === code) connect();
   else joinForm();
 })();

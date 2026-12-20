@@ -1,6 +1,6 @@
 // Gedeelde instellingen voor tv, telefoon en editor
 window.KQ = {
-  VERSION: '12',
+  VERSION: '14',
   PREFIX: 'kerstquiz26-',
   SYMBOLS: ['★', '❄', '🔔', '🎄'],
   COLORS: ['#d62839', '#1f6fd1', '#e0a400', '#1e9e4a'],
@@ -82,4 +82,22 @@ KQ.watchVersion = function (canReload) {
     if (v && v !== KQ.VERSION && canReload()) location.reload();
   }).catch(() => {});
   setTimeout(check, 3000); setInterval(check, 60000);
+};
+
+// Scherm aan houden (niet dimmen/uitgaan) zolang de pagina open is
+KQ.keepAwake = function () {
+  let lock = null;
+  const get = () => {
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || lock) return;
+    navigator.wakeLock.request('screen').then(l => { lock = l; l.addEventListener('release', () => { lock = null; }); }).catch(() => {});
+  };
+  document.addEventListener('visibilitychange', get);
+  document.addEventListener('pointerdown', get, true);
+  get();
+};
+KQ.fullscreen = function () {
+  const d = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  const f = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (f) try { const r = f.call(d, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); } catch (e) {}
 };
