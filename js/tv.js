@@ -303,7 +303,7 @@
     try { if (m.yt) m.yt.destroy(); } catch (e) {}
     try { if (m.elm) { m.elm.pause(); m.elm.removeAttribute('src'); m.elm.load(); } } catch (e) {}
     if (m.url) URL.revokeObjectURL(m.url);
-    clearInterval(m.poll);
+    clearInterval(m.poll); clearInterval(m.cd);
   }
   function buildMedia(q, onEnd, onStart) {
     const m = q.media; if (!m || !m.kind) return null;
@@ -321,14 +321,34 @@
     if (m.kind === 'audio' || m.kind === 'video') {
       const elm = document.createElement(m.kind === 'audio' ? 'audio' : 'video');
       elm.preload = 'auto'; elm.playsInline = true; state.elm = elm;
-      elm.addEventListener('loadedmetadata', () => { try { elm.currentTime = st; } catch (e) {} elm.play().catch(() => toast('Druk op "Fragment opnieuw" om het geluid te starten')); });
+      // bij een geluidsfragment eerst aftellen: "Luister naar het volgende geluidsfragment in 5, 4, 3, 2, 1"
+      const countdown = m.kind === 'audio' || m.hide;
+      state.go = !countdown;
+      const playNow = () => { try { elm.currentTime = st; } catch (e) {} elm.play().catch(() => toast('Druk op "Fragment opnieuw" om het geluid te starten')); };
+      elm.addEventListener('loadedmetadata', () => { if (state.go) playNow(); });
       elm.addEventListener('timeupdate', () => { if (en && elm.currentTime >= en) { elm.pause(); ended(); } });
       elm.addEventListener('ended', ended);
       elm.addEventListener('playing', started);
       elm.addEventListener('error', () => { if (elm.getAttribute('src')) { toast('Kon media niet laden: ' + (m.name || m.src)); ended(); } });
       fileUrl(m).then(u => { if (S.media !== state) return; if (!u) { ended(); return; } if (m.file) state.url = u; elm.src = u; });
       if (m.kind === 'video' && !m.hide) box.append(elm);
-      else { box.append(el('div', { class: 'ytwrap' }, el('div', { class: 'cover' }, el('span', {}, '🎵'))), elm); elm.style.display = 'none'; }
+      else {
+        const cover = el('div', { class: 'cover' }, el('span', {}, '🎵'));
+        box.append(el('div', { class: 'ytwrap' }, cover), elm); elm.style.display = 'none';
+        if (countdown) {
+          let n = 5;
+          const draw = () => cover.replaceChildren(el('div', { class: 'listen' }, el('div', {}, 'Luister naar het volgende geluidsfragment in'), el('b', { class: 'cd' }, String(n))));
+          draw(); tone(880, 0, .15, .2);
+          state.cd = setInterval(() => {
+            if (S.media !== state) { clearInterval(state.cd); return; }
+            n--;
+            if (n > 0) { draw(); tone(880, 0, .15, .2); return; }
+            clearInterval(state.cd); tone(1760, 0, .3, .25);
+            cover.replaceChildren(el('span', {}, '🎵'));
+            state.go = true; if (elm.readyState >= 1) playNow();
+          }, 1000);
+        }
+      }
       return box;
     }
     if (m.kind === 'youtube') {
@@ -506,7 +526,7 @@
     setTimeout(preloadNext, 4000); // volgend YouTube-fragment alvast (stil) laden, zodat eventuele reclame nu al loopt
     const playable = q.media && ['youtube', 'audio', 'video'].includes(q.media.kind);
     if (!q.mediaFirst && !playable) S.openDelay = setTimeout(openAnswers, 3000);
-    else if (!q.mediaFirst) { const h = document.getElementById('qhint'); if (h) h.textContent = 'Fragment laden…'; S.openDelay = setTimeout(openAnswers, 30000); }
+    else if (!q.mediaFirst) { const h = document.getElementById('qhint'); if (h) h.textContent = 'Luister goed…'; S.openDelay = setTimeout(openAnswers, 30000); }
     else if (!q.media || q.media.kind === 'image') S.openDelay = setTimeout(openAnswers, 5000);
     else {
       // vangnet: als het fragment niet start of niet eindigt, toch de antwoorden openen
