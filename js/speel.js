@@ -68,12 +68,22 @@
     if (document.visibilityState === 'visible' && joined && (!conn || !conn.open)) connect();
   });
 
+  let lastKey = '', lastSeen = 0, deadline = 0;
   function onData(d) {
+    lastSeen = Date.now();
     if (!d || d.t !== 'state') return;
-    joined = true; last = d;
+    joined = true;
+    if (typeof d.endsIn === 'number') deadline = Date.now() + d.endsIn;
+    const key = JSON.stringify(Object.assign({}, d, { endsIn: 0 }));
+    if (key === lastKey) return; // niets veranderd (tv stuurt regelmatig de stand opnieuw)
+    lastKey = key; last = d;
     if (d.phase !== 'question') sentFor = -1;
     render(d);
   }
+  // tv stuurt elke 2 s de stand; horen we >7 s niets, dan meteen opnieuw verbinden
+  setInterval(() => { if (joined && lastSeen && Date.now() - lastSeen > 7000 && document.visibilityState === 'visible') { lastSeen = Date.now(); lastKey = ''; peer && peer.open ? openConn() : connect(); } }, 1000);
+  // aftelbalk gelijk met de tv
+  setInterval(() => { const b = document.getElementById('tbar'); if (!b || !last || !last.limit) return; const left = Math.max(0, deadline - Date.now()); b.style.width = (left / last.limit * 100) + '%'; const t = document.getElementById('tleft'); if (t) t.textContent = Math.ceil(left / 1000); }, 100);
 
   function teamOf(d) { return d.teams && (d.team === 0 || d.team === 1) ? d.teams[d.team] : null; }
   function status(d) {
@@ -100,14 +110,14 @@
     }
     if (d.phase === 'question') {
       const head = el('div', { class: 'card', style: 'margin:8px 0' }, 'Vraag ' + (d.qi + 1) + ' van ' + d.total);
-      if (!d.open) { screen(status(d), head, el('div', { class: 'result wait' }, el('div', { class: 'big' }, '📺'), el('h2', {}, 'Kijk naar de tv…'))); return; }
-      if (d.answered || sentFor === d.qi) { screen(status(d), head, el('div', { class: 'result wait' }, el('div', { class: 'big' }, '🎁'), el('h2', {}, 'Antwoord verstuurd!'), el('p', {}, 'Even wachten op de rest…'))); return; }
+      const timebar = d.open ? el('div', { class: 'ptimer' }, el('div', { id: 'tbar' }), el('span', { id: 'tleft' }, '')) : el('div', { class: 'ptimer wait' }, el('span', {}, 'Lees de vraag op de tv…'));
+      if (d.answered || sentFor === d.qi) { screen(status(d), head, timebar, el('div', { class: 'result wait' }, el('div', { class: 'big' }, '🎁'), el('h2', {}, 'Antwoord verstuurd!'), el('p', {}, 'Even wachten op de rest…'))); return; }
       const btns = el('div', { class: 'pbtns' + (d.n <= 2 ? ' two' : '') });
       for (let i = 0; i < d.n; i++) {
-        btns.append(el('button', { class: 'pbtn', style: 'background:' + KQ.COLORS[i], onclick: () => answer(d.qi, i) },
+        btns.append(el('button', { class: 'pbtn' + (d.open ? '' : ' dim'), style: 'background:' + KQ.COLORS[i], onclick: () => { if (d.open) answer(d.qi, i); } },
           el('span', { class: 'sym' }, KQ.SYMBOLS[i]), el('span', {}, (d.opts && d.opts[i]) || '')));
       }
-      screen(status(d), head, btns);
+      screen(status(d), head, timebar, btns);
       return;
     }
     if (d.phase === 'reveal') {

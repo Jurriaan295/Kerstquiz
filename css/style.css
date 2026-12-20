@@ -155,3 +155,8 @@ body.editorbody { overflow: auto; background: #0d2a22; }
 .tbl b { font-size: 4.6vmin; }
 .tbtrack { width: 100%; height: 2.8vmin; display: flex; border-radius: 2vmin; overflow: hidden; background: rgba(255,255,255,.15); }
 .tbfill { height: 100%; transition: width 1s; }
+.ptimer { position: relative; height: 34px; border-radius: 17px; background: rgba(255,255,255,.12); overflow: hidden; margin: 4px 0 2px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+.ptimer #tbar { position: absolute; left: 0; top: 0; bottom: 0; background: #ffd24a; transition: width .1s linear; }
+.ptimer #tleft { position: relative; color: #3a1d00; }
+.ptimer.wait { font-size: 15px; }
+.pbtn.dim { opacity: .35; }

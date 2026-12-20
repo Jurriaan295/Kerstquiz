@@ -188,7 +188,7 @@
     if (S.phase === 'round') { const r = roundOf(S.roundQi); send(p, Object.assign(base, { phase: 'round', round: r, roundTitle: roundInfo(r).title })); return; }
     if (S.phase === 'question') {
       const q = S.quiz.questions[S.qi];
-      send(p, Object.assign(base, { phase: 'question', qi: S.qi, total: S.quiz.questions.length, n: KQ.options(q).length, opts: KQ.options(q), type: q.type, answered: S.answers.has(pid), open: S.open }));
+      send(p, Object.assign(base, { phase: 'question', qi: S.qi, total: S.quiz.questions.length, n: KQ.options(q).length, opts: KQ.options(q), type: q.type, answered: S.answers.has(pid), open: S.open, endsIn: S.open ? Math.max(0, S.openAt + S.limitMs - Date.now()) : null, limit: S.open ? S.limitMs : null }));
     } else if (S.phase === 'reveal') {
       const a = S.answers.get(pid);
       send(p, Object.assign(base, { phase: 'reveal', answered: !!a, correct: !!(a && a.ok), points: a ? a.points : 0, qi: S.qi, total: S.quiz.questions.length }));
@@ -656,6 +656,7 @@
     startPeer();
     preloadNext();
     KQ.keepAwake();
+    setInterval(broadcast, 2000); // telefoons die een bericht misten lopen zo weer gelijk
     KQ.watchVersion(() => ['intro', 'lobby', 'end'].includes(S.phase));
   })();
 })();
