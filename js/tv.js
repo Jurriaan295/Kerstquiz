@@ -389,8 +389,7 @@
       el('div', { class: 'lobby' },
         el('div', { class: 'qrbox' },
           url ? qrImg(url) : el('div', { style: 'width:42vmin;height:42vmin;display:flex;align-items:center;justify-content:center;font-size:3vmin' }, 'Verbinden…'),
-          el('div', { class: 'code' }, S.code || '····'),
-          el('div', { class: 'url' }, url || '')
+          el('div', { class: 'code' }, S.code || '····')
         ),
         el('div', {},
           el('h1', {}, S.quiz.title || 'Kerst-quiz'),
