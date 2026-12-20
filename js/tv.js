@@ -36,7 +36,7 @@
       S.code = g.code;
       for (const [pid, p] of g.players) S.players.set(pid, { name: p.name, score: p.score, team: p.team, online: false, last: 0 });
       if (g.phase === 'lobby' || g.phase === 'intro' || g.phase === 'end' || g.qi < 0) { S.phase = 'intro'; return true; }
-      S.qi = g.phase === 'question' ? g.qi - 1 : g.qi;
+      S.qi = g.phase === 'question' ? g.qi - 1 : g.qi; // ook 'round': qi is dan nog de vorige vraag
       S.phase = 'scoreboard';
       return true;
     } catch (e) { return false; }
@@ -184,6 +184,7 @@
     const base = { t: 'state', name: p.name, score: p.score, rank: rankOf(pid), players: S.players.size, title: S.quiz && S.quiz.title, teams: T.map(x => ({ name: x.name, color: x.color, icon: x.icon })), team: p.team };
     if (p.team !== 0 && p.team !== 1) { send(p, Object.assign(base, { phase: 'pickteam' })); return; }
     if (S.phase === 'end') { const ts = teamScores(); base.teamScores = ts.score; }
+    if (S.phase === 'round') { const r = roundOf(S.roundQi); send(p, Object.assign(base, { phase: 'round', round: r, roundTitle: roundInfo(r).title })); return; }
     if (S.phase === 'question') {
       const q = S.quiz.questions[S.qi];
       send(p, Object.assign(base, { phase: 'question', qi: S.qi, total: S.quiz.questions.length, n: KQ.options(q).length, opts: KQ.options(q), type: q.type, answered: S.answers.has(pid), open: S.open }));
@@ -197,7 +198,7 @@
   function broadcast() { for (const pid of S.players.keys()) sendState(pid); }
 
   // ---------- timers ----------
-  function clearTimers() { clearInterval(S.timer); S.timer = null; clearInterval(S.autoTimer); S.autoTimer = null; clearTimeout(S.openDelay); }
+  function clearTimers() { clearTimeout(S.roundTimer); clearInterval(S.timer); S.timer = null; clearInterval(S.autoTimer); S.autoTimer = null; clearTimeout(S.openDelay); }
   function autoAdvance(sec, $label) {
     clearInterval(S.autoTimer); S.autoTimer = null;
     if (!S.auto) { if ($label) $label.textContent = ''; return; }
@@ -302,6 +303,7 @@
     const ended = () => { if (S.media === state && !state.done) { state.done = true; onEnd && onEnd(); } };
     const started = () => { if (S.media === state && !state.started) { state.started = true; onStart && onStart(); } };
     const st = Number(m.start) || 0, en = Number(m.end) || 0;
+    if (m.kind === 'emoji') { box.append(el('div', { class: 'emojipic' }, m.text || '')); state.done = true; return box; }
     if (m.kind === 'image') {
       const img = el('img', { alt: '' }); box.append(img); state.done = true;
       fileUrl(m).then(u => { if (u) { img.src = u; if (m.file) state.url = u; } });
@@ -427,14 +429,49 @@
       el('div', { class: 'qmid' }, timerEl, mediaBox || el('div', { class: 'media' }, el('div', { style: 'font-size:22vmin' }, q.emoji || '🎁')), answeredEl),
       ans,
       el('div', { class: 'bar' }, autoLbl,
-        q.media && q.media.kind !== 'image' ? el('button', { class: 'btn small ghost', onclick: replayMedia }, '↺ Fragment opnieuw') : null,
+        q.media && ['youtube', 'audio', 'video'].includes(q.media.kind) ? el('button', { class: 'btn small ghost', onclick: replayMedia }, '↺ Fragment opnieuw') : null,
         el('span', { class: 'grow' }),
         primary(q.mediaFirst ? 'Antwoorden openen' : 'Stop de tijd', () => { if (!S.open) openAnswers(); else endQuestion(); }, 'ghost'))
     );
   }
   function updateAnswered() { const e = document.getElementById('acount'); if (e) e.textContent = S.answers.size; }
 
-  function startQuestion(i) {
+  function roundOf(i) { const q = S.quiz.questions[i]; return q && q.round ? Number(q.round) : 0; }
+  function roundInfo(r) { const a = Array.isArray(S.quiz.rounds) ? S.quiz.rounds : []; return Object.assign({ title: '', video: '' }, a[r - 1] || {}); }
+  function needsRound(i) { const r = roundOf(i); return r > 0 && (i === 0 || roundOf(i - 1) !== r); }
+
+  function showRound(i) {
+    stopMedia(); clearTimers();
+    S.phase = 'round'; S.roundQi = i;
+    const r = roundOf(i), info = roundInfo(r);
+    const title = el('div', { class: 'roundtitle' }, el('small', {}, 'Ronde ' + r), info.title || '');
+    const box = el('div', { class: 'roundbox' });
+    let finished = false;
+    const finish = () => { if (finished || S.phase !== 'round' || S.roundQi !== i) return; finished = true; title.classList.add('show'); bell(); S.roundTimer = setTimeout(() => { if (S.phase === 'round' && S.roundQi === i) startQuestion(i, true); }, 3500); };
+    if (info.video) {
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
+      v.addEventListener('ended', finish);
+      v.addEventListener('error', finish);
+      box.append(v);
+      fileOrSrc(info).then(u => { if (u) { v.src = u; v.play().catch(() => {}); } else finish(); });
+      S.roundTimer = setTimeout(finish, 12000); // vangnet
+    } else setTimeout(finish, 300);
+    box.append(title);
+    $screen.replaceChildren(box, el('div', { class: 'bar' }, el('span', { class: 'grow' }), primary('Start ronde ' + r + ' ▶', () => startQuestion(i, true))));
+    bell();
+    broadcast(); save();
+    preloadNext();
+  }
+  async function fileOrSrc(info) {
+    if (!info.file) return info.video;
+    const rec = await KQ.files.get(info.file).catch(() => null);
+    return rec ? URL.createObjectURL(rec.blob) : info.video;
+  }
+
+  function startQuestion(i, skipRound) {
+    if (!skipRound && needsRound(i)) { showRound(i); return; }
+    clearTimeout(S.roundTimer);
     stopMedia(); clearTimers();
     S.qi = i; S.phase = 'question'; S.open = false; S.answers = new Map();
     const q = S.quiz.questions[i];
@@ -494,7 +531,7 @@
     const bar = document.querySelector('.bar');
     const autoLbl = el('span', { class: 'hint' });
     const extra = q.fact ? el('div', { class: 'fact' }, '💡 ' + q.fact) : null;
-    const replay = q.media && q.media.kind !== 'image' ? el('button', { class: 'btn small ghost', onclick: replayMedia }, '↺ Fragment opnieuw') : null;
+    const replay = q.media && ['youtube', 'audio', 'video'].includes(q.media.kind) ? el('button', { class: 'btn small ghost', onclick: replayMedia }, '↺ Fragment opnieuw') : null;
     if (q.media && q.media.hide) { document.querySelectorAll('#screen .cover').forEach(c => c.remove()); if (S.media && S.media.yt) S.media.yt.uncover(); }
     preloadNext();
     bar.replaceChildren(...[autoLbl, replay, el('span', { class: 'grow' }), primary('Volgende ▶', next)].filter(Boolean));
@@ -518,7 +555,7 @@
     const autoLbl = el('span', { class: 'hint' });
     $screen.append(
       el('div', { class: 'board' },
-        el('h2', {}, '🏆 Tussenstand'),
+        el('h2', {}, roundOf(S.qi) && roundOf(S.qi + 1) !== roundOf(S.qi) ? '🏆 Stand na ronde ' + roundOf(S.qi) : '🏆 Tussenstand'),
         teamBar(),
         top.map(([pid, p], i) => {
           const up = p.prevRank && p.prevRank > i + 1 ? el('span', { class: 'up' }, '▲' + (p.prevRank - (i + 1))) : null;
@@ -565,6 +602,7 @@
 
   function next() {
     if (S.phase === 'intro') { S.phase = 'lobby'; render(); save(); return; }
+    if (S.phase === 'round') { startQuestion(S.roundQi, true); return; }
     clearTimers();
     if (S.phase === 'lobby') { if (!S.quiz.questions.length) return; S.players.forEach(p => { p.score = 0; p.last = 0; }); startQuestion(0); return; }
     if (S.phase === 'question') { if (!S.open) openAnswers(); else endQuestion(); return; }
@@ -590,6 +628,7 @@
     g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + t0 + dur);
     o.connect(g).connect(actx.destination); o.start(actx.currentTime + t0); o.stop(actx.currentTime + t0 + dur + .05);
   }
+  function bell() { try { [0, .35].forEach(t => { tone(1568, t, 1.2, .35); tone(2349, t, 1, .15); }); } catch (e) {} }
   function chime() { try { [1319, 1568, 2093].forEach((f, i) => tone(f, i * .12, .6)); } catch (e) {} }
   function fanfare() { try { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .16, .5, .3)); } catch (e) {} }
   function fullscreen() { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); }

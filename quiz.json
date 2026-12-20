@@ -1,29 +1,473 @@
 {
-  "title": "Jildou VS Siemen",
-  "defaultTime": 20,
-  "teams": [ { "name": "Team Jildou", "color": "#d62839", "icon": "🎅" }, { "name": "Team Siemen", "color": "#1f6fd1", "icon": "⛪" } ],
-  "questions": [
-    { "text": "Op welke datum is pakjesavond?", "type": "multiple", "options": ["4 december", "5 december", "6 december", "24 december"], "correct": 1, "emoji": "🎁", "fact": "Op 6 december is het de naamdag van Sint-Nicolaas; de avond ervoor is pakjesavond." },
-    { "text": "🎵 Welk Sinterklaasliedje hoor je?", "type": "multiple", "options": ["Hoor wie klopt daar kinderen", "Zie ginds komt de stoomboot", "Sinterklaas kapoentje", "Sinterklaasje kom maar binnen"], "correct": 1, "media": { "kind": "youtube", "id": "LRzw9IDRe4k", "start": 5, "end": 20, "hide": true } },
-    { "text": "Hoe heet het paard van Sinterklaas sinds 2019?", "type": "multiple", "options": ["Amerigo", "Ozosnel", "Slechtweervandaag", "Blixem"], "correct": 1, "emoji": "🐴", "fact": "Amerigo ging in 2019 met pensioen. Ozosnel nam het over." },
-    { "text": "🎵 Wie zingt dit kerstnummer?", "type": "multiple", "options": ["Whitney Houston", "Celine Dion", "Mariah Carey", "Ariana Grande"], "correct": 2, "media": { "kind": "youtube", "id": "aAkMkVFwAoo", "start": 55, "end": 72, "hide": true }, "fact": "All I Want for Christmas Is You (1994) komt elk jaar weer de hitlijsten in." },
-    { "text": "Uit welk land komt de traditie van de versierde kerstboom?", "type": "multiple", "options": ["Engeland", "Duitsland", "Zweden", "Verenigde Staten"], "correct": 1, "emoji": "🎄" },
-    { "text": "Sinterklaas is de patroonheilige van Amsterdam.", "type": "truefalse", "correct": 0, "emoji": "⛪", "fact": "Waar! Hij is ook de beschermheilige van zeelieden en kinderen." },
-    { "text": "🎵 Welke band hoor je hier?", "type": "multiple", "options": ["Duran Duran", "Wham!", "Spandau Ballet", "Culture Club"], "correct": 1, "media": { "kind": "youtube", "id": "E8gmARGvPlI", "start": 5, "end": 22, "hide": true }, "fact": "Last Christmas van Wham! kwam uit in 1984." },
-    { "text": "Hoeveel rendieren trekken de slee van de Kerstman (zonder Rudolf)?", "type": "multiple", "options": ["6", "8", "10", "12"], "correct": 1, "emoji": "🦌" },
-    { "text": "Welk snoepgoed hoort NIET bij Sinterklaas?", "type": "multiple", "options": ["Kruidnoten", "Marsepein", "Oliebollen", "Chocoladeletters"], "correct": 2, "emoji": "🍬", "fact": "Oliebollen eten we met oud en nieuw." },
-    { "text": "🎬 Uit welke film komt deze trailer?", "type": "multiple", "options": ["Home Alone", "Elf", "The Grinch", "Jingle All the Way"], "correct": 1, "media": { "kind": "youtube", "id": "GA8EcNisRvA", "start": 3, "end": 28 }, "mediaFirst": true, "fact": "Elf (2003) met Will Ferrell als Buddy." },
-    { "text": "De rode Kerstman is bedacht door Coca-Cola.", "type": "truefalse", "correct": 1, "emoji": "🥤", "fact": "Niet waar! Er bestonden al lang rode kerstmannen voordat Coca-Cola in 1931 zijn reclames maakte." },
-    { "text": "🎵 Hoe heet dit nummer?", "type": "multiple", "options": ["Driving Home for Christmas", "Do They Know It's Christmas", "Merry Christmas Everyone", "Step Into Christmas"], "correct": 0, "media": { "kind": "youtube", "id": "a7q_r2mYlig", "start": 20, "end": 38, "hide": true }, "fact": "Chris Rea schreef het nummer al in 1978 tijdens een lange autorit naar huis." },
-    { "text": "Hoe heet de boot waarmee Sinterklaas aankomt?", "type": "multiple", "options": ["Pakjesboot 12", "Stoomboot 5", "De Spanjaard", "Zeemeeuw 1"], "correct": 0, "emoji": "🚢" },
-    { "text": "Welke vogel wordt in Engeland traditioneel met kerst gegeten?", "type": "multiple", "options": ["Eend", "Gans", "Kalkoen", "Fazant"], "correct": 2, "emoji": "🍗" },
-    { "text": "🎬 In welk jaar kwam deze film uit?", "type": "multiple", "options": ["1986", "1990", "1994", "1998"], "correct": 1, "media": { "kind": "youtube", "id": "jEDaVHmw7r4", "start": 5, "end": 30 }, "mediaFirst": true, "fact": "Home Alone kwam uit in 1990." },
-    { "text": "Wat stop je traditioneel in je schoen voor het paard van Sinterklaas?", "type": "multiple", "options": ["Een appel", "Een wortel", "Een suikerklontje", "Hooi"], "correct": 1, "emoji": "🥕" },
-    { "text": "🎵 Wie zingt dit?", "type": "multiple", "options": ["Elvis Presley", "Shakin' Stevens", "Cliff Richard", "Paul McCartney"], "correct": 1, "media": { "kind": "youtube", "id": "N-PyWfVkjZc", "start": 10, "end": 27, "hide": true }, "fact": "Merry Christmas Everyone was in 1985 een nummer 1-hit in Engeland." },
-    { "text": "Wat is de best verkochte single aller tijden?", "type": "multiple", "options": ["Last Christmas", "White Christmas", "Jingle Bells", "All I Want for Christmas Is You"], "correct": 1, "emoji": "💿", "fact": "White Christmas van Bing Crosby: naar schatting meer dan 50 miljoen exemplaren." },
-    { "text": "Hoe heet de hond van de Grinch?", "type": "multiple", "options": ["Max", "Buddy", "Rex", "Snowy"], "correct": 0, "emoji": "🐶" },
-    { "text": "🎵 In welk jaar kwam dit nummer uit?", "type": "multiple", "options": ["1957", "1964", "1971", "1979"], "correct": 0, "media": { "kind": "youtube", "id": "itcMLwMEeMQ", "start": 3, "end": 20, "hide": true }, "fact": "Jingle Bell Rock van Bobby Helms is uit 1957." },
-    { "text": "Waar woont Sinterklaas volgens het verhaal?", "type": "multiple", "options": ["Turkije", "Italië", "Spanje", "Lapland"], "correct": 2, "emoji": "🇪🇸", "fact": "De echte Sint-Nicolaas was bisschop van Myra, in het huidige Turkije." },
-    { "text": "🎵 Laatste vraag! Wat betekent de titel van dit nummer?", "type": "multiple", "options": ["Vrolijk Kerstfeest", "Stille Nacht", "Gelukkig Nieuwjaar", "Witte Kerst"], "correct": 0, "media": { "kind": "youtube", "id": "N8NcQzMQN_U", "start": 0, "end": 18, "hide": true }, "time": 15, "fact": "Feliz Navidad van José Feliciano, uit 1970." }
-  ]
+ "title": "Jildou VS Siemen",
+ "defaultTime": 20,
+ "teams": [
+  {
+   "name": "Team Jildou",
+   "color": "#d62839",
+   "icon": "🎅"
+  },
+  {
+   "name": "Team Siemen",
+   "color": "#1f6fd1",
+   "icon": "⛪"
+  }
+ ],
+ "questions": [
+  {
+   "text": "Op welke datum is pakjesavond?",
+   "type": "multiple",
+   "options": [
+    "4 december",
+    "5 december",
+    "6 december",
+    "24 december"
+   ],
+   "correct": 1,
+   "emoji": "🎁",
+   "fact": "Op 6 december is het de naamdag van Sint-Nicolaas; de avond ervoor is pakjesavond.",
+   "round": 1
+  },
+  {
+   "text": "Hoe heet het paard van Sinterklaas sinds 2019?",
+   "type": "multiple",
+   "options": [
+    "Amerigo",
+    "Ozosnel",
+    "Slechtweervandaag",
+    "Blixem"
+   ],
+   "correct": 1,
+   "emoji": "🐴",
+   "fact": "Amerigo ging in 2019 met pensioen. Ozosnel nam het over.",
+   "round": 1
+  },
+  {
+   "text": "Uit welk land komt de traditie van de versierde kerstboom?",
+   "type": "multiple",
+   "options": [
+    "Engeland",
+    "Duitsland",
+    "Zweden",
+    "Verenigde Staten"
+   ],
+   "correct": 1,
+   "emoji": "🎄",
+   "round": 1
+  },
+  {
+   "text": "Sinterklaas is de patroonheilige van Amsterdam.",
+   "type": "truefalse",
+   "correct": 0,
+   "emoji": "⛪",
+   "fact": "Waar! Hij is ook de beschermheilige van zeelieden en kinderen.",
+   "round": 1
+  },
+  {
+   "text": "Hoeveel rendieren trekken de slee van de Kerstman (zonder Rudolf)?",
+   "type": "multiple",
+   "options": [
+    "6",
+    "8",
+    "10",
+    "12"
+   ],
+   "correct": 1,
+   "emoji": "🦌",
+   "round": 1
+  },
+  {
+   "text": "Welk snoepgoed hoort NIET bij Sinterklaas?",
+   "type": "multiple",
+   "options": [
+    "Kruidnoten",
+    "Marsepein",
+    "Oliebollen",
+    "Chocoladeletters"
+   ],
+   "correct": 2,
+   "emoji": "🍬",
+   "fact": "Oliebollen eten we met oud en nieuw.",
+   "round": 1
+  },
+  {
+   "text": "De rode Kerstman is bedacht door Coca-Cola.",
+   "type": "truefalse",
+   "correct": 1,
+   "emoji": "🥤",
+   "fact": "Niet waar! Er bestonden al lang rode kerstmannen voordat Coca-Cola in 1931 zijn reclames maakte.",
+   "round": 1
+  },
+  {
+   "text": "Hoe heet de boot waarmee Sinterklaas aankomt?",
+   "type": "multiple",
+   "options": [
+    "Pakjesboot 12",
+    "Stoomboot 5",
+    "De Spanjaard",
+    "Zeemeeuw 1"
+   ],
+   "correct": 0,
+   "emoji": "🚢",
+   "round": 1
+  },
+  {
+   "text": "Welke vogel wordt in Engeland traditioneel met kerst gegeten?",
+   "type": "multiple",
+   "options": [
+    "Eend",
+    "Gans",
+    "Kalkoen",
+    "Fazant"
+   ],
+   "correct": 2,
+   "emoji": "🍗",
+   "round": 1
+  },
+  {
+   "text": "Wat is de best verkochte single aller tijden?",
+   "type": "multiple",
+   "options": [
+    "Last Christmas",
+    "White Christmas",
+    "Jingle Bells",
+    "All I Want for Christmas Is You"
+   ],
+   "correct": 1,
+   "emoji": "💿",
+   "fact": "White Christmas van Bing Crosby: naar schatting meer dan 50 miljoen exemplaren.",
+   "round": 1
+  },
+  {
+   "text": "Hoe heet de hond van de Grinch?",
+   "type": "multiple",
+   "options": [
+    "Max",
+    "Buddy",
+    "Rex",
+    "Snowy"
+   ],
+   "correct": 0,
+   "emoji": "🐶",
+   "round": 1
+  },
+  {
+   "text": "Wat stop je traditioneel in je schoen voor het paard van Sinterklaas?",
+   "type": "multiple",
+   "options": [
+    "Een appel",
+    "Een wortel",
+    "Een suikerklontje",
+    "Hooi"
+   ],
+   "correct": 1,
+   "emoji": "🥕",
+   "round": 1
+  },
+  {
+   "text": "Waar woont Sinterklaas volgens het verhaal?",
+   "type": "multiple",
+   "options": [
+    "Turkije",
+    "Italië",
+    "Spanje",
+    "Lapland"
+   ],
+   "correct": 2,
+   "emoji": "🇪🇸",
+   "fact": "De echte Sint-Nicolaas was bisschop van Myra, in het huidige Turkije.",
+   "round": 1
+  },
+  {
+   "text": "🎵 Welk Sinterklaasliedje hoor je?",
+   "type": "multiple",
+   "options": [
+    "Hoor wie klopt daar kinderen",
+    "Zie ginds komt de stoomboot",
+    "Sinterklaas kapoentje",
+    "Sinterklaasje kom maar binnen"
+   ],
+   "correct": 1,
+   "media": {
+    "kind": "youtube",
+    "id": "LRzw9IDRe4k",
+    "start": 5,
+    "end": 20,
+    "hide": true
+   },
+   "round": 2
+  },
+  {
+   "text": "🎵 Wie zingt dit kerstnummer?",
+   "type": "multiple",
+   "options": [
+    "Whitney Houston",
+    "Celine Dion",
+    "Mariah Carey",
+    "Ariana Grande"
+   ],
+   "correct": 2,
+   "media": {
+    "kind": "youtube",
+    "id": "aAkMkVFwAoo",
+    "start": 55,
+    "end": 72,
+    "hide": true
+   },
+   "fact": "All I Want for Christmas Is You (1994) komt elk jaar weer de hitlijsten in.",
+   "round": 2
+  },
+  {
+   "text": "🎵 Welke band hoor je hier?",
+   "type": "multiple",
+   "options": [
+    "Duran Duran",
+    "Wham!",
+    "Spandau Ballet",
+    "Culture Club"
+   ],
+   "correct": 1,
+   "media": {
+    "kind": "youtube",
+    "id": "E8gmARGvPlI",
+    "start": 5,
+    "end": 22,
+    "hide": true
+   },
+   "fact": "Last Christmas van Wham! kwam uit in 1984.",
+   "round": 2
+  },
+  {
+   "text": "🎵 Hoe heet dit nummer?",
+   "type": "multiple",
+   "options": [
+    "Driving Home for Christmas",
+    "Do They Know It's Christmas",
+    "Merry Christmas Everyone",
+    "Step Into Christmas"
+   ],
+   "correct": 0,
+   "media": {
+    "kind": "youtube",
+    "id": "a7q_r2mYlig",
+    "start": 20,
+    "end": 38,
+    "hide": true
+   },
+   "fact": "Chris Rea schreef het nummer al in 1978 tijdens een lange autorit naar huis.",
+   "round": 2
+  },
+  {
+   "text": "🎵 Wie zingt dit?",
+   "type": "multiple",
+   "options": [
+    "Elvis Presley",
+    "Shakin' Stevens",
+    "Cliff Richard",
+    "Paul McCartney"
+   ],
+   "correct": 1,
+   "media": {
+    "kind": "youtube",
+    "id": "N-PyWfVkjZc",
+    "start": 10,
+    "end": 27,
+    "hide": true
+   },
+   "fact": "Merry Christmas Everyone was in 1985 een nummer 1-hit in Engeland.",
+   "round": 2
+  },
+  {
+   "text": "🎵 In welk jaar kwam dit nummer uit?",
+   "type": "multiple",
+   "options": [
+    "1957",
+    "1964",
+    "1971",
+    "1979"
+   ],
+   "correct": 0,
+   "media": {
+    "kind": "youtube",
+    "id": "itcMLwMEeMQ",
+    "start": 3,
+    "end": 20,
+    "hide": true
+   },
+   "fact": "Jingle Bell Rock van Bobby Helms is uit 1957.",
+   "round": 2
+  },
+  {
+   "text": "🎵 Wat betekent de titel van dit nummer?",
+   "type": "multiple",
+   "options": [
+    "Vrolijk Kerstfeest",
+    "Stille Nacht",
+    "Gelukkig Nieuwjaar",
+    "Witte Kerst"
+   ],
+   "correct": 0,
+   "media": {
+    "kind": "youtube",
+    "id": "N8NcQzMQN_U",
+    "start": 0,
+    "end": 18,
+    "hide": true
+   },
+   "time": 15,
+   "fact": "Feliz Navidad van José Feliciano, uit 1970.",
+   "round": 2
+  },
+  {
+   "text": "Raad de kerstfilm!",
+   "type": "multiple",
+   "options": [
+    "Elf",
+    "Home Alone",
+    "Love Actually",
+    "The Holiday"
+   ],
+   "correct": 1,
+   "round": 3,
+   "media": {
+    "kind": "emoji",
+    "text": "🏠 👦 😱 🪤"
+   }
+  },
+  {
+   "text": "Raad de kerstfilm!",
+   "type": "multiple",
+   "options": [
+    "The Grinch",
+    "Shrek",
+    "Scrooged",
+    "Krampus"
+   ],
+   "correct": 0,
+   "round": 3,
+   "media": {
+    "kind": "emoji",
+    "text": "💚 😠 🎄 🎁"
+   }
+  },
+  {
+   "text": "Raad de kerstfilm!",
+   "type": "multiple",
+   "options": [
+    "Frozen",
+    "Snowpiercer",
+    "The Polar Express",
+    "Arthur Christmas"
+   ],
+   "correct": 2,
+   "round": 3,
+   "media": {
+    "kind": "emoji",
+    "text": "🚂 ❄️ 🎅 🔔"
+   }
+  },
+  {
+   "text": "Raad de kerstfilm!",
+   "type": "multiple",
+   "options": [
+    "Elf",
+    "Jingle All the Way",
+    "Bad Santa",
+    "Klaus"
+   ],
+   "correct": 0,
+   "round": 3,
+   "media": {
+    "kind": "emoji",
+    "text": "🧝 🗽 🎄 🍝"
+   },
+   "fact": "Buddy eet spaghetti met siroop en snoep."
+  },
+  {
+   "text": "Raad de film!",
+   "type": "multiple",
+   "options": [
+    "Frozen",
+    "Tangled",
+    "Moana",
+    "Brave"
+   ],
+   "correct": 0,
+   "round": 3,
+   "media": {
+    "kind": "emoji",
+    "text": "⛄ 👭 ❄️ 👑"
+   }
+  },
+  {
+   "text": "Wie is dit?",
+   "type": "multiple",
+   "options": [
+    "Rudolf",
+    "Olaf",
+    "Bambi",
+    "Comet"
+   ],
+   "correct": 0,
+   "round": 3,
+   "media": {
+    "kind": "emoji",
+    "text": "🦌 🔴 👃"
+   }
+  },
+  {
+   "text": "🎬 Uit welke film komt deze trailer?",
+   "type": "multiple",
+   "options": [
+    "Home Alone",
+    "Elf",
+    "The Grinch",
+    "Jingle All the Way"
+   ],
+   "correct": 1,
+   "media": {
+    "kind": "youtube",
+    "id": "GA8EcNisRvA",
+    "start": 3,
+    "end": 28
+   },
+   "mediaFirst": true,
+   "fact": "Elf (2003) met Will Ferrell als Buddy.",
+   "round": 3
+  },
+  {
+   "text": "🎬 In welk jaar kwam deze film uit?",
+   "type": "multiple",
+   "options": [
+    "1986",
+    "1990",
+    "1994",
+    "1998"
+   ],
+   "correct": 1,
+   "media": {
+    "kind": "youtube",
+    "id": "jEDaVHmw7r4",
+    "start": 5,
+    "end": 30
+   },
+   "mediaFirst": true,
+   "fact": "Home Alone kwam uit in 1990.",
+   "round": 3
+  }
+ ],
+ "rounds": [
+  {
+   "title": "Algemene kennis",
+   "video": "rondes/ronde-1.mp4"
+  },
+  {
+   "title": "Muziek",
+   "video": "rondes/ronde-2.mp4"
+  },
+  {
+   "title": "Afbeeldingen",
+   "video": "rondes/ronde-3.mp4"
+  }
+ ]
 }

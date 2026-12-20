@@ -29,7 +29,7 @@ window.KQ = {
     const p = new URLSearchParams(location.search);
     const local = localStorage.getItem('kq_quiz');
     if (!p.get('quiz') && local) {
-      try { return JSON.parse(local); } catch (e) {}
+      try { const q = JSON.parse(local); if (Array.isArray(q.rounds)) return q; } catch (e) {} // oude versie zonder rondes: negeren
     }
     const r = await fetch((p.get('quiz') || 'quiz.json') + '?v=' + Date.now());
     return r.json();

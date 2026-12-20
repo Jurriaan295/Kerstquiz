@@ -143,3 +143,10 @@ body.editorbody { overflow: auto; background: #0d2a22; }
 .podium.small .pod .name { font-size: 3.4vmin; }
 .teampick { display: grid; gap: 14px; margin-top: 12px; }
 .teampick .pbtn { min-height: 110px; font-size: 24px; }
+/* ronde-intro */
+.roundbox { flex: 1; position: relative; border-radius: 2vmin; overflow: hidden; background: #030919; min-height: 0; box-shadow: 0 1vmin 4vmin rgba(0,0,0,.6); }
+.roundbox video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.roundtitle { position: absolute; left: 50%; bottom: 6%; transform: translate(-50%, 40%) scale(.6); opacity: 0; transition: all .6s cubic-bezier(.2,1.6,.4,1); background: linear-gradient(#ffe7a3, #e0a400); color: #3a1d00; font-size: 7vmin; font-weight: 900; padding: 1.5vmin 5vmin; border-radius: 2vmin; box-shadow: 0 1vmin 0 #7a4b00, 0 0 6vmin rgba(255,210,74,.6); text-align: center; white-space: nowrap; }
+.roundtitle small { display: block; font-size: 3vmin; font-weight: bold; opacity: .8; }
+.roundtitle.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.emojipic { font-size: 16vmin; letter-spacing: 2vmin; background: rgba(255,255,255,.1); border-radius: 3vmin; padding: 3vmin 5vmin; animation: pop .5s ease-out; white-space: nowrap; }

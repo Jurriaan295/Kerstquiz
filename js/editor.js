@@ -63,7 +63,7 @@
 
     q.media = q.media || {};
     const m = q.media;
-    const kind = el('select', {}, ['', 'youtube', 'audio', 'video', 'image'].map(k => el('option', { value: k }, { '': 'Geen media', youtube: 'YouTube-link', audio: 'Audiobestand (mp3)', video: 'Videobestand (mp4)', image: 'Afbeelding' }[k])));
+    const kind = el('select', {}, ['', 'youtube', 'audio', 'video', 'image', 'emoji'].map(k => el('option', { value: k }, { '': 'Geen media', youtube: 'YouTube-link', audio: 'Audiobestand (mp3)', video: 'Videobestand (mp4)', image: 'Afbeelding (foto)', emoji: 'Emoji-puzzel' }[k])));
     kind.value = m.kind || '';
     const mediaFields = el('div', {});
     const pv = el('div', { class: 'preview' });
@@ -85,6 +85,7 @@
         });
         i.click();
       };
+      if (m.kind === 'emoji') { mediaFields.append(el('div', { class: 'grid3' }, el('label', { style: 'flex:1' }, 'Emoji\'s:', field(m, 'text', { style: 'flex:1;font-size:24px', placeholder: '🏠 👦 😱' })))); return; }
       const srcRow = m.kind === 'youtube'
         ? el('div', { class: 'grid3' }, el('label', { style: 'flex:1' }, 'Link:', field(m, 'id', { style: 'flex:1', placeholder: 'https://www.youtube.com/watch?v=…' }, KQ.youtubeId)))
         : el('div', { class: 'grid3' },
@@ -111,6 +112,7 @@
     const move = d => { const j = idx + d; if (j < 0 || j >= quiz.questions.length) return; const a = quiz.questions; [a[idx], a[j]] = [a[j], a[idx]]; store(); render(); };
     return el('div', { class: 'qcard' },
       el('div', { class: 'top' }, el('b', {}, (idx + 1) + '.'), type,
+        (() => { const sel = el('select', {}, el('option', { value: '' }, 'Geen ronde'), (quiz.rounds || []).map((r, k) => el('option', { value: String(k + 1) }, 'Ronde ' + (k + 1) + ': ' + (r.title || '')))); sel.value = q.round ? String(q.round) : ''; sel.addEventListener('change', () => { q.round = sel.value ? Number(sel.value) : undefined; store(); }); return sel; })(),
         el('label', {}, 'Tijd: ', field(q, 'time', { size: '3', inputmode: 'numeric' }, num), ' s'),
         el('span', { style: 'flex:1' }),
         el('button', { class: 'btn ghost', onclick: () => move(-1), title: 'Omhoog' }, '↑'),
@@ -204,7 +206,8 @@
       el('h1', {}, '✏️ Quiz-editor'),
       title,
       (() => { if (!Array.isArray(quiz.teams) || quiz.teams.length !== 2) quiz.teams = [{ name: 'Team Jildou', color: '#d62839', icon: '🎅' }, { name: 'Team Siemen', color: '#1f6fd1', icon: '⛪' }];
-        return el('div', { class: 'grid3' }, 'Teams:', field(quiz.teams[0], 'name', { size: '14' }), 'tegen', field(quiz.teams[1], 'name', { size: '14' })); })(),
+        if (!Array.isArray(quiz.rounds)) quiz.rounds = [];
+        return el('div', {}, el('div', { class: 'grid3' }, 'Rondes:', quiz.rounds.map((r, k) => el('label', {}, (k + 1) + '.', field(r, 'title', { size: '16' })))), el('div', { class: 'grid3' }, 'Teams:', field(quiz.teams[0], 'name', { size: '14' }), 'tegen', field(quiz.teams[1], 'name', { size: '14' }))); })(),
       el('div', { class: 'grid3' }, el('label', {}, 'Standaardtijd per vraag: ', field(quiz, 'defaultTime', { size: '3' }, num), ' s'),
         el('span', { class: 'mini' }, 'Tip: kies per vraag een mp3 of mp4 van je computer. Met "Stuur naar tv" gaan die direct naar de tv (niet openbaar op internet).')),
       el('div', { class: 'tools' },
@@ -221,7 +224,7 @@
 
   (async function () {
     try { quiz = JSON.parse(localStorage.getItem('kq_editor') || 'null'); } catch (e) { quiz = null; }
-    if (!quiz) quiz = await loadDefault();
+    if (!quiz || !Array.isArray(quiz.rounds)) quiz = await loadDefault(); // oude versie zonder rondes vervangen
     quiz.questions = quiz.questions || [];
     render();
   })();

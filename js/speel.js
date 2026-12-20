@@ -94,6 +94,10 @@
         el('button', { class: 'btn ghost', style: 'margin-top:12px', onclick: () => pickTeam(d) }, 'Ander team kiezen'));
       return;
     }
+    if (d.phase === 'round') {
+      screen(status(d), el('div', { class: 'result wait' }, el('div', { class: 'big' }, '🥊'), el('h2', {}, 'Ronde ' + d.round), el('p', { style: 'font-size:24px;font-weight:bold' }, d.roundTitle || ''), el('p', {}, 'Kijk naar de tv!')));
+      return;
+    }
     if (d.phase === 'question') {
       const head = el('div', { class: 'card', style: 'margin:8px 0' }, 'Vraag ' + (d.qi + 1) + ' van ' + d.total);
       if (!d.open) { screen(status(d), head, el('div', { class: 'result wait' }, el('div', { class: 'big' }, '📺'), el('h2', {}, 'Kijk naar de tv…'))); return; }
