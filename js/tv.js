@@ -13,7 +13,7 @@
   const S = {
     code: null, quiz: null, peer: null,
     players: new Map(),  // pid -> {name, score, conn, online, last, prevRank}
-    qi: -1, phase: 'lobby', open: false, openAt: 0,
+    qi: -1, phase: 'intro', open: false, openAt: 0,
     answers: new Map(),  // pid -> {a, ms}
     timer: null, auto: localStorage.getItem('kq_auto') !== '0', autoTimer: null, autoLeft: 0,
     media: null
@@ -26,7 +26,7 @@
 
   // ---------- opslaan / herstellen ----------
   function save() {
-    const players = [...S.players].map(([pid, p]) => [pid, { name: p.name, score: p.score }]);
+    const players = [...S.players].map(([pid, p]) => [pid, { name: p.name, score: p.score, team: p.team }]);
     localStorage.setItem('kq_game', JSON.stringify({ code: S.code, ts: Date.now(), qi: S.qi, phase: S.phase, players }));
   }
   function restore() {
@@ -34,8 +34,8 @@
       const g = JSON.parse(localStorage.getItem('kq_game') || 'null');
       if (!g || Date.now() - g.ts > 12 * 3600e3) return false;
       S.code = g.code;
-      for (const [pid, p] of g.players) S.players.set(pid, { name: p.name, score: p.score, online: false, last: 0 });
-      if (g.phase === 'lobby' || g.phase === 'end' || g.qi < 0) { S.phase = 'lobby'; return true; }
+      for (const [pid, p] of g.players) S.players.set(pid, { name: p.name, score: p.score, team: p.team, online: false, last: 0 });
+      if (g.phase === 'lobby' || g.phase === 'intro' || g.phase === 'end' || g.qi < 0) { S.phase = 'intro'; return true; }
       S.qi = g.phase === 'question' ? g.qi - 1 : g.qi;
       S.phase = 'scoreboard';
       return true;
@@ -45,7 +45,7 @@
     stopMedia(); clearTimers();
     localStorage.removeItem('kq_game');
     S.players.forEach(p => { if (p.conn) try { p.conn.close(); } catch (e) {} });
-    S.players.clear(); S.qi = -1; S.phase = 'lobby';
+    S.players.clear(); S.qi = -1; S.phase = 'intro';
     render(); save(); preloadNext();
   }
 
@@ -99,6 +99,14 @@
       else if (S.phase === 'question') updateAnswered();
       return;
     }
+    if (d.t === 'team') {
+      const p = conn.pid && S.players.get(conn.pid); if (!p) return;
+      const t = Number(d.team); if (t !== 0 && t !== 1) return;
+      if (p.team === 0 || p.team === 1) { if (S.phase !== 'lobby' && S.phase !== 'intro') { sendState(conn.pid); return; } }
+      p.team = t; sendState(conn.pid); save();
+      if (S.phase === 'lobby') render();
+      return;
+    }
     if (d.t === 'answer') {
       const pid = conn.pid; if (!pid || !S.players.has(pid)) return;
       if (S.phase !== 'question' || !S.open || d.qi !== S.qi || S.answers.has(pid)) return;
@@ -107,7 +115,7 @@
       S.answers.set(pid, { a, ms: Date.now() - S.openAt });
       sendState(pid);
       updateAnswered();
-      const online = [...S.players.values()].filter(p => p.online).length;
+      const online = [...S.players.values()].filter(p => p.online && (p.team === 0 || p.team === 1)).length;
       if (S.answers.size >= online && online > 0) setTimeout(endQuestion, 600);
       return;
     }
@@ -140,13 +148,13 @@
       return;
     }
     if (d.t === 'quiz') {
-      if (S.phase !== 'lobby' && S.phase !== 'end') { conn.send({ t: 'quizres', ok: false, msg: 'De tv is midden in een spel. Ga eerst terug naar de lobby (Nieuw spel).' }); return; }
+      if (S.phase !== 'lobby' && S.phase !== 'intro' && S.phase !== 'end') { conn.send({ t: 'quizres', ok: false, msg: 'De tv is midden in een spel. Ga eerst terug naar de lobby (Nieuw spel).' }); return; }
       const q = d.quiz;
       if (!q || !Array.isArray(q.questions) || !q.questions.length) { conn.send({ t: 'quizres', ok: false, msg: 'Lege quiz' }); return; }
       S.quiz = q; localStorage.setItem('kq_quiz', JSON.stringify(q));
       conn.send({ t: 'quizres', ok: true, msg: q.questions.length + ' vragen staan nu op de tv' });
       toast('Nieuwe quiz ontvangen: ' + q.questions.length + ' vragen');
-      S.phase = 'lobby'; S.qi = -1; render(); preloadNext();
+      if (S.phase === 'end') S.phase = 'lobby'; S.qi = -1; render(); preloadNext();
       return;
     }
   }
@@ -154,11 +162,28 @@
   function ranking() {
     return [...S.players.entries()].sort((a, b) => b[1].score - a[1].score);
   }
+  function teams() {
+    const t = (S.quiz && Array.isArray(S.quiz.teams) && S.quiz.teams.length === 2) ? S.quiz.teams : [];
+    return [
+      Object.assign({ name: 'Team Kerst', color: '#d62839', icon: '🎅' }, t[0] || {}),
+      Object.assign({ name: 'Team Sint', color: '#1f6fd1', icon: '⛪' }, t[1] || {})
+    ];
+  }
+  // teamscore: totaal bij gelijke teams, anders gemiddelde per speler (eerlijk bij 2 tegen 3)
+  function teamScores() {
+    const sum = [0, 0], cnt = [0, 0];
+    for (const p of S.players.values()) if (p.team === 0 || p.team === 1) { sum[p.team] += p.score; cnt[p.team]++; }
+    const avg = cnt[0] !== cnt[1] && cnt[0] && cnt[1];
+    return { avg: !!avg, cnt, score: [0, 1].map(i => avg ? Math.round(sum[i] / cnt[i]) : sum[i]) };
+  }
   function rankOf(pid) { return ranking().findIndex(([id]) => id === pid) + 1; }
 
   function sendState(pid) {
     const p = S.players.get(pid); if (!p) return;
-    const base = { t: 'state', name: p.name, score: p.score, rank: rankOf(pid), players: S.players.size, title: S.quiz && S.quiz.title };
+    const T = teams();
+    const base = { t: 'state', name: p.name, score: p.score, rank: rankOf(pid), players: S.players.size, title: S.quiz && S.quiz.title, teams: T.map(x => ({ name: x.name, color: x.color, icon: x.icon })), team: p.team };
+    if (p.team !== 0 && p.team !== 1) { send(p, Object.assign(base, { phase: 'pickteam' })); return; }
+    if (S.phase === 'end') { const ts = teamScores(); base.teamScores = ts.score; }
     if (S.phase === 'question') {
       const q = S.quiz.questions[S.qi];
       send(p, Object.assign(base, { phase: 'question', qi: S.qi, total: S.quiz.questions.length, n: KQ.options(q).length, opts: KQ.options(q), type: q.type, answered: S.answers.has(pid), open: S.open }));
@@ -328,15 +353,35 @@
   function render() {
     $screen.replaceChildren();
     if (!S.quiz) return;
+    if (S.phase === 'intro') return renderIntro();
     if (S.phase === 'lobby') return renderLobby();
     if (S.phase === 'scoreboard') return renderBoard();
     if (S.phase === 'end') return renderEnd();
   }
 
+  function renderIntro() {
+    const T = teams();
+    $screen.append(
+      el('div', { class: 'intro' },
+        el('img', { src: S.quiz.introImage || 'img/vs.webp', alt: '' }),
+        el('div', { class: 'introbar' },
+          el('span', { class: 'tname', style: 'background:' + T[0].color }, T[0].name),
+          el('span', { class: 'introtitle' }, S.quiz.title || 'Kerst-quiz'),
+          el('span', { class: 'tname', style: 'background:' + T[1].color }, T[1].name))),
+      el('div', { class: 'bar' },
+        el('button', { class: 'btn small ghost', onclick: fullscreen }, '⛶ Volledig scherm'),
+        el('span', { class: 'grow' }),
+        primary('Naar de inschrijving ▶', () => { chime(); next(); }))
+    );
+  }
+
   function renderLobby() {
     const url = S.code && S.peer && S.peer.open ? joinUrl() : null;
-    const list = el('div', { class: 'players' });
-    for (const p of S.players.values()) list.append(el('div', { class: 'chip' + (p.online ? '' : ' off') }, p.name));
+    const T = teams();
+    const list = el('div', { class: 'teamcols' }, [0, 1].map(t => el('div', { class: 'teamcol', style: 'border-color:' + T[t].color },
+      el('div', { class: 'teamhead', style: 'background:' + T[t].color }, T[t].icon + ' ' + T[t].name),
+      el('div', { class: 'players' }, [...S.players.values()].filter(p => p.team === t).map(p => el('div', { class: 'chip' + (p.online ? '' : ' off') }, p.name))))));
+    const noTeam = [...S.players.values()].filter(p => p.team !== 0 && p.team !== 1);
     const autoBtn = el('button', { class: 'btn small ghost', onclick: () => { S.auto = !S.auto; localStorage.setItem('kq_auto', S.auto ? '1' : '0'); render(); } }, 'Automatisch doorgaan: ' + (S.auto ? 'aan' : 'uit'));
     $screen.append(
       el('div', { class: 'lobby' },
@@ -347,9 +392,10 @@
         ),
         el('div', {},
           el('h1', {}, S.quiz.title || 'Kerst-quiz'),
-          el('div', { class: 'sub' }, 'Scan de QR-code met je telefoon en vul je naam in.'),
+          el('div', { class: 'sub' }, 'Scan de QR-code, vul je naam in en kies je team.'),
           el('div', { class: 'sub', style: 'margin-top:1vh' }, S.quiz.questions.length + ' vragen · ' + S.players.size + ' speler' + (S.players.size === 1 ? '' : 's')),
-          list
+          list,
+          noTeam.length ? el('div', { class: 'hint', style: 'margin-top:1vh' }, 'Nog team kiezen: ' + noTeam.map(p => p.name).join(', ')) : null
         )
       ),
       el('div', { class: 'bar' },
@@ -457,12 +503,23 @@
     autoAdvance(q.fact ? 12 : 8, autoLbl);
   }
 
+  function teamBar() {
+    const T = teams(), ts = teamScores();
+    const tot = Math.max(1, ts.score[0] + ts.score[1]);
+    const pct = Math.round(ts.score[0] / tot * 100);
+    return el('div', { class: 'teambar' },
+      el('div', { class: 'tb', style: 'width:' + Math.max(12, Math.min(88, pct)) + '%;background:' + T[0].color }, T[0].icon + ' ' + T[0].name + '  ' + ts.score[0]),
+      el('div', { class: 'tb', style: 'flex:1;background:' + T[1].color + ';justify-content:flex-end' }, ts.score[1] + '  ' + T[1].name + ' ' + T[1].icon),
+      ts.avg ? el('div', { class: 'tbnote' }, 'gemiddeld per speler, de teams zijn niet even groot') : null);
+  }
+
   function renderBoard() {
-    const top = ranking().slice(0, 6);
+    const top = ranking().slice(0, 5);
     const autoLbl = el('span', { class: 'hint' });
     $screen.append(
       el('div', { class: 'board' },
         el('h2', {}, '🏆 Tussenstand'),
+        teamBar(),
         top.map(([pid, p], i) => {
           const up = p.prevRank && p.prevRank > i + 1 ? el('span', { class: 'up' }, '▲' + (p.prevRank - (i + 1))) : null;
           return el('div', { class: 'row', style: 'animation-delay:' + (i * 0.12) + 's' },
@@ -482,11 +539,19 @@
   function renderEnd() {
     const r = ranking();
     const order = [1, 0, 2];
-    const heights = ['38vh', '28vh', '20vh'];
+    const heights = ['24vh', '17vh', '12vh'];
     const cols = ['#e0a400', '#9aa7b0', '#b86b2e'];
+    const T = teams(), ts = teamScores();
+    const win = ts.score[0] === ts.score[1] ? -1 : ts.score[0] > ts.score[1] ? 0 : 1;
     $screen.append(
-      el('h1', { style: 'text-align:center' }, '🎄 Eindstand 🎄'),
-      el('div', { class: 'podium' }, order.filter(i => r[i]).map(i =>
+      el('div', { class: 'winner', style: 'background-image:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)),url(' + (S.quiz.introImage || 'img/vs.webp') + ')' },
+        el('div', { class: 'wtitle' }, win < 0 ? '🤝 Gelijkspel!' : '🏆 ' + T[win].name + ' wint!'),
+        el('div', { class: 'wscore' },
+          el('span', { style: 'color:' + lighten(T[0].color) }, T[0].name + ' ' + ts.score[0]),
+          ' – ',
+          el('span', { style: 'color:' + lighten(T[1].color) }, ts.score[1] + ' ' + T[1].name)),
+        ts.avg ? el('div', { class: 'tbnote' }, 'gemiddeld per speler') : null),
+      el('div', { class: 'podium small' }, order.filter(i => r[i]).map(i =>
         el('div', { class: 'pod' },
           el('div', { class: 'name' }, r[i][1].name),
           el('div', { class: 'blk', style: `height:${heights[i]};background:${cols[i]};animation-delay:${(2 - i) * 0.6}s` }, (i + 1), el('small', {}, r[i][1].score + ' pt'))))),
@@ -496,7 +561,10 @@
     fanfare();
   }
 
+  function lighten(hex) { return hex === '#d62839' ? '#ff8a96' : hex === '#1f6fd1' ? '#8cc0ff' : '#fff'; }
+
   function next() {
+    if (S.phase === 'intro') { S.phase = 'lobby'; render(); save(); return; }
     clearTimers();
     if (S.phase === 'lobby') { if (!S.quiz.questions.length) return; S.players.forEach(p => { p.score = 0; p.last = 0; }); startQuestion(0); return; }
     if (S.phase === 'question') { if (!S.open) openAnswers(); else endQuestion(); return; }

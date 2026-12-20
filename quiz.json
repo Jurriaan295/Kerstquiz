@@ -1,6 +1,7 @@
 {
-  "title": "🎅 Sint & Kerst Quiz 🎄",
+  "title": "Kerst tegen Sint: de quiz",
   "defaultTime": 20,
+  "teams": [ { "name": "Team Kerst", "color": "#d62839", "icon": "🎅" }, { "name": "Team Sint", "color": "#1f6fd1", "icon": "⛪" } ],
   "questions": [
     { "text": "Op welke datum is pakjesavond?", "type": "multiple", "options": ["4 december", "5 december", "6 december", "24 december"], "correct": 1, "emoji": "🎁", "fact": "Op 6 december is het de naamdag van Sint-Nicolaas; de avond ervoor is pakjesavond." },
     { "text": "🎵 Welk Sinterklaasliedje hoor je?", "type": "multiple", "options": ["Hoor wie klopt daar kinderen", "Zie ginds komt de stoomboot", "Sinterklaas kapoentje", "Sinterklaasje kom maar binnen"], "correct": 1, "media": { "kind": "youtube", "id": "LRzw9IDRe4k", "start": 5, "end": 20, "hide": true } },

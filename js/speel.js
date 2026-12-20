@@ -75,13 +75,23 @@
     render(d);
   }
 
+  function teamOf(d) { return d.teams && (d.team === 0 || d.team === 1) ? d.teams[d.team] : null; }
   function status(d) {
-    return el('div', { class: 'status' }, el('span', {}, '👤 ' + d.name), el('span', {}, d.score + ' punten'));
+    const t = teamOf(d);
+    return el('div', { class: 'status' }, el('span', {}, '👤 ' + d.name), t ? el('span', { style: 'background:' + t.color + ';padding:2px 8px;border-radius:8px' }, t.icon + ' ' + t.name) : null, el('span', {}, d.score + ' punten'));
+  }
+  function pickTeam(d) {
+    screen(status(d), el('div', { class: 'card' }, el('h2', { style: 'margin:4px 0' }, 'Kies je team'),
+      el('div', { class: 'teampick' }, d.teams.map((t, i) => el('button', { class: 'pbtn', style: 'background:' + t.color, onclick: () => { conn && conn.open && conn.send({ t: 'team', team: i }); } },
+        el('span', { class: 'sym' }, t.icon), el('span', {}, t.name))))));
   }
 
   function render(d) {
-    if (d.phase === 'lobby') {
-      screen(status(d), el('div', { class: 'result wait' }, el('div', { class: 'big' }, '🎅'), el('h2', {}, 'Je doet mee!'), el('p', {}, 'Kijk op de tv. De quiz begint zo.')));
+    if (d.phase === 'pickteam') { pickTeam(d); return; }
+    if (d.phase === 'lobby' || d.phase === 'intro') {
+      const t = teamOf(d);
+      screen(status(d), el('div', { class: 'result wait', style: t ? 'background:' + t.color : '' }, el('div', { class: 'big' }, t ? t.icon : '🎅'), el('h2', {}, 'Je zit in ' + (t ? t.name : 'de quiz') + '!'), el('p', {}, 'Kijk op de tv. De quiz begint zo.')),
+        el('button', { class: 'btn ghost', style: 'margin-top:12px', onclick: () => pickTeam(d) }, 'Ander team kiezen'));
       return;
     }
     if (d.phase === 'question') {
@@ -112,7 +122,10 @@
     }
     if (d.phase === 'end') {
       const medal = ['🥇', '🥈', '🥉'][d.rank - 1] || '🎄';
-      screen(status(d), el('div', { class: 'result ' + (d.rank <= 3 ? 'ok' : 'wait') }, el('div', { class: 'big' }, medal), el('h2', {}, 'Eindstand: plek ' + d.rank), el('p', {}, d.score + ' punten'), el('p', {}, 'Fijne kerstdagen!')));
+      const ts = d.teamScores, t = teamOf(d);
+      let teamLine = null;
+      if (ts && t) { const mine = ts[d.team], other = ts[1 - d.team]; teamLine = el('h2', {}, mine > other ? '🏆 ' + t.name + ' wint!' : mine < other ? 'Jouw team heeft verloren 😅' : '🤝 Gelijkspel!'); }
+      screen(status(d), el('div', { class: 'result ' + (d.rank <= 3 ? 'ok' : 'wait') }, teamLine, el('div', { class: 'big' }, medal), el('h2', {}, 'Jij: plek ' + d.rank), el('p', {}, d.score + ' punten'), el('p', {}, 'Fijne kerstdagen!')));
     }
   }
 
