@@ -227,5 +227,6 @@
     if (!quiz || !Array.isArray(quiz.rounds)) quiz = await loadDefault(); // oude versie zonder rondes vervangen
     quiz.questions = quiz.questions || [];
     render();
+    KQ.watchVersion(() => true);
   })();
 })();

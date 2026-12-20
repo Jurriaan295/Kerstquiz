@@ -148,6 +148,7 @@
       return;
     }
     if (d.t === 'quiz') {
+      if (d.quiz && !Array.isArray(d.quiz.rounds)) { conn.send({ t: 'quizres', ok: false, msg: 'Je editor-pagina is verouderd. Ververs de editor (F5) en stuur opnieuw.' }); return; }
       if (S.phase !== 'lobby' && S.phase !== 'intro' && S.phase !== 'end') { conn.send({ t: 'quizres', ok: false, msg: 'De tv is midden in een spel. Ga eerst terug naar de lobby (Nieuw spel).' }); return; }
       const q = d.quiz;
       if (!q || !Array.isArray(q.questions) || !q.questions.length) { conn.send({ t: 'quizres', ok: false, msg: 'Lege quiz' }); return; }
@@ -650,5 +651,6 @@
     render();
     startPeer();
     preloadNext();
+    KQ.watchVersion(() => ['intro', 'lobby', 'end'].includes(S.phase));
   })();
 })();

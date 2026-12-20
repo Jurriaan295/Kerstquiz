@@ -1,5 +1,6 @@
 // Gedeelde instellingen voor tv, telefoon en editor
 window.KQ = {
+  VERSION: '11',
   PREFIX: 'kerstquiz26-',
   SYMBOLS: ['★', '❄', '🔔', '🎄'],
   COLORS: ['#d62839', '#1f6fd1', '#e0a400', '#1e9e4a'],
@@ -72,4 +73,13 @@ KQ.fileIds = function (quiz) {
   const s = new Set();
   (quiz.questions || []).forEach(q => { if (q.media && q.media.file) s.add(q.media.file); });
   return [...s];
+};
+
+// Nieuwe versie online gezet? Dan de pagina verversen (alleen als het veilig kan).
+KQ.watchVersion = function (canReload) {
+  const check = () => fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : null).then(v => {
+    v = (v || '').trim();
+    if (v && v !== KQ.VERSION && canReload()) location.reload();
+  }).catch(() => {});
+  setTimeout(check, 3000); setInterval(check, 60000);
 };
