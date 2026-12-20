@@ -112,6 +112,10 @@
         el('button', { class: 'btn ghost', style: 'margin-top:12px', onclick: () => { who = null; localStorage.removeItem('kq_who'); lastKey = ''; conn && conn.open && conn.send({ t: 'hello' }); } }, 'Ik ben iemand anders'));
       return;
     }
+    if (d.phase === 'replay') {
+      screen(status(d), el('div', { class: 'result wait' }, el('div', { class: 'big' }, '📺'), el('h2', {}, 'De antwoorden!'), el('p', {}, 'Kijk naar de tv: de hele reclame (' + d.idx + ' van ' + d.count + ')')));
+      return;
+    }
     if (d.phase === 'round') {
       screen(status(d), el('div', { class: 'result wait' }, el('div', { class: 'big' }, '🥊'), el('h2', {}, 'Ronde ' + d.round), el('p', { style: 'font-size:24px;font-weight:bold' }, d.roundTitle || ''), el('p', {}, 'Kijk naar de tv!')));
       return;

@@ -164,3 +164,5 @@ body.editorbody { overflow: auto; background: #0d2a22; }
 .startcd b { font-size: 9vmin; display: inline-block; min-width: 1.5em; text-align: center; animation: pop .3s; }
 .cover .listen { text-align: center; font-size: 3.4vmin; font-weight: bold; padding: 0 3vmin; }
 .cover .listen .cd { display: block; font-size: 16vmin; color: #ffd24a; animation: pop .4s ease-out; }
+.replaycap { position: absolute; left: 3vmin; top: 3vmin; background: rgba(0,0,0,.65); padding: 1.2vmin 3vmin; border-radius: 1.5vmin; font-size: 5vmin; font-weight: bold; }
+.replaycap small { display: block; font-size: 2.4vmin; opacity: .8; font-weight: normal; }

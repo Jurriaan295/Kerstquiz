@@ -144,141 +144,76 @@
    }
   },
   {
-   "text": "Raad de kerstfilm!",
+   "text": "📺 Van welk merk is deze kerstreclame?",
    "type": "multiple",
    "options": [
-    "Elf",
-    "Home Alone",
-    "Love Actually",
-    "The Holiday"
-   ],
-   "correct": 1,
-   "round": 3,
-   "media": {
-    "kind": "emoji",
-    "text": "🏠 👦 😱 🪤"
-   }
-  },
-  {
-   "text": "Raad de kerstfilm!",
-   "type": "multiple",
-   "options": [
-    "The Grinch",
-    "Shrek",
-    "Scrooged",
-    "Krampus"
+    "Coca-Cola",
+    "Pepsi",
+    "Fanta",
+    "Heineken"
    ],
    "correct": 0,
    "round": 3,
    "media": {
-    "kind": "emoji",
-    "text": "💚 😠 🎄 🎁"
-   }
+    "kind": "video",
+    "src": "reclames/fragment-01.mp4"
+   },
+   "mediaFirst": true,
+   "time": 15
   },
   {
-   "text": "Raad de kerstfilm!",
+   "text": "📺 Van welk merk is deze kerstreclame?",
    "type": "multiple",
    "options": [
-    "Frozen",
-    "Snowpiercer",
-    "The Polar Express",
-    "Arthur Christmas"
+    "Jumbo",
+    "Albert Heijn",
+    "Lidl",
+    "Plus"
+   ],
+   "correct": 1,
+   "round": 3,
+   "media": {
+    "kind": "video",
+    "src": "reclames/fragment-02.mp4"
+   },
+   "mediaFirst": true,
+   "time": 15
+  },
+  {
+   "text": "📺 Van welk merk is deze kerstreclame?",
+   "type": "multiple",
+   "options": [
+    "Nestlé",
+    "Quaker",
+    "Kellogg's",
+    "Danone"
    ],
    "correct": 2,
    "round": 3,
    "media": {
-    "kind": "emoji",
-    "text": "🚂 ❄️ 🎅 🔔"
-   }
-  },
-  {
-   "text": "Raad de kerstfilm!",
-   "type": "multiple",
-   "options": [
-    "Elf",
-    "Jingle All the Way",
-    "Bad Santa",
-    "Klaus"
-   ],
-   "correct": 0,
-   "round": 3,
-   "media": {
-    "kind": "emoji",
-    "text": "🧝 🗽 🎄 🍝"
-   },
-   "fact": "Buddy eet spaghetti met siroop en snoep."
-  },
-  {
-   "text": "Raad de film!",
-   "type": "multiple",
-   "options": [
-    "Frozen",
-    "Tangled",
-    "Moana",
-    "Brave"
-   ],
-   "correct": 0,
-   "round": 3,
-   "media": {
-    "kind": "emoji",
-    "text": "⛄ 👭 ❄️ 👑"
-   }
-  },
-  {
-   "text": "Wie is dit?",
-   "type": "multiple",
-   "options": [
-    "Rudolf",
-    "Olaf",
-    "Bambi",
-    "Comet"
-   ],
-   "correct": 0,
-   "round": 3,
-   "media": {
-    "kind": "emoji",
-    "text": "🦌 🔴 👃"
-   }
-  },
-  {
-   "text": "🎬 Uit welke film komt deze trailer?",
-   "type": "multiple",
-   "options": [
-    "Home Alone",
-    "Elf",
-    "The Grinch",
-    "Jingle All the Way"
-   ],
-   "correct": 1,
-   "media": {
-    "kind": "youtube",
-    "id": "GA8EcNisRvA",
-    "start": 3,
-    "end": 28
+    "kind": "video",
+    "src": "reclames/fragment-03.mp4"
    },
    "mediaFirst": true,
-   "fact": "Elf (2003) met Will Ferrell als Buddy.",
-   "round": 3
+   "time": 15
   },
   {
-   "text": "🎬 In welk jaar kwam deze film uit?",
+   "text": "📺 Van welk merk is deze kerstreclame?",
    "type": "multiple",
    "options": [
-    "1986",
-    "1990",
-    "1994",
-    "1998"
+    "Burger King",
+    "KFC",
+    "Subway",
+    "McDonald's"
    ],
-   "correct": 1,
+   "correct": 3,
+   "round": 3,
    "media": {
-    "kind": "youtube",
-    "id": "jEDaVHmw7r4",
-    "start": 5,
-    "end": 30
+    "kind": "video",
+    "src": "reclames/fragment-04.mp4"
    },
    "mediaFirst": true,
-   "fact": "Home Alone kwam uit in 1990.",
-   "round": 3
+   "time": 15
   }
  ],
  "rounds": [
@@ -291,8 +226,26 @@
    "video": "rondes/ronde-2.mp4"
   },
   {
-   "title": "Afbeeldingen",
-   "video": "rondes/ronde-3.mp4"
+   "title": "Reclames",
+   "video": "rondes/ronde-3.mp4",
+   "reveal": [
+    {
+     "video": "reclames/reclame-01.mp4",
+     "title": "Coca-Cola"
+    },
+    {
+     "video": "reclames/reclame-02.mp4",
+     "title": "Albert Heijn"
+    },
+    {
+     "video": "reclames/reclame-03.mp4",
+     "title": "Kellogg's"
+    },
+    {
+     "video": "reclames/reclame-04.mp4",
+     "title": "McDonald's"
+    }
+   ]
   }
  ]
 }

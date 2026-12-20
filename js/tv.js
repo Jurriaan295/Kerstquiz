@@ -197,6 +197,9 @@
     if (S.phase === 'question') {
       const q = S.quiz.questions[S.qi];
       send(p, Object.assign(base, { phase: 'question', qi: S.qi, total: S.quiz.questions.length, n: KQ.options(q).length, opts: KQ.options(q), type: q.type, answered: S.answers.has(pid), open: S.open, endsIn: S.open ? Math.max(0, S.openAt + S.limitMs - Date.now()) : null, limit: S.open ? S.limitMs : null }));
+    } else if (S.phase === 'replay') {
+      const list = roundInfo(roundOf(S.qi)).reveal || [];
+      send(p, Object.assign(base, { phase: 'replay', title: (list[S.replayIdx] || {}).title || '', idx: S.replayIdx + 1, count: list.length }));
     } else if (S.phase === 'reveal') {
       const a = S.answers.get(pid);
       send(p, Object.assign(base, { phase: 'reveal', answered: !!a, correct: !!(a && a.ok), points: a ? a.points : 0, qi: S.qi, total: S.quiz.questions.length }));
@@ -650,6 +653,31 @@
 
   function lighten(hex) { return hex === '#d62839' ? '#ff8a96' : hex === '#1f6fd1' ? '#8cc0ff' : '#fff'; }
 
+  function afterReveal() {
+    if (S.qi + 1 >= S.quiz.questions.length) { S.phase = 'end'; render(); broadcast(); save(); return; }
+    S.phase = 'scoreboard'; render(); broadcast(); save();
+  }
+
+  function showReplay(k) {
+    stopMedia(); clearTimers();
+    const list = roundInfo(roundOf(S.qi)).reveal || [];
+    if (k >= list.length) { afterReveal(); return; }
+    S.phase = 'replay'; S.replayIdx = k;
+    const item = list[k];
+    const v = document.createElement('video');
+    v.playsInline = true; v.preload = 'auto'; v.src = item.video;
+    S.media = { elm: v, done: false };
+    v.addEventListener('ended', () => { if (S.phase === 'replay' && S.replayIdx === k) S.roundTimer = setTimeout(() => { if (S.phase === 'replay' && S.replayIdx === k) showReplay(k + 1); }, 1500); });
+    v.addEventListener('error', () => { toast('Kon reclame niet laden: ' + item.video); });
+    v.play().catch(() => toast('Druk op OK om de reclame te starten'));
+    const cap = el('div', { class: 'replaycap' }, el('small', {}, 'Het antwoord (' + (k + 1) + ' van ' + list.length + ')'), item.title || '');
+    $screen.replaceChildren(
+      el('div', { class: 'roundbox' }, v, cap),
+      el('div', { class: 'bar' }, el('span', { class: 'hint' }, 'De hele reclames'), el('span', { class: 'grow' }),
+        primary(k + 1 < list.length ? 'Volgende reclame ▶' : 'Verder ▶', next)));
+    broadcast(); save();
+  }
+
   function next() {
     if (S.phase === 'intro') { S.phase = 'lobby'; render(); save(); checkAutoStart(); return; }
     if (S.phase === 'round') { startQuestion(S.roundQi, true); return; }
@@ -658,9 +686,12 @@
     if (S.phase === 'question') { if (!S.open) openAnswers(); else endQuestion(); return; }
     if (S.phase === 'reveal') {
       stopMedia();
-      if (S.qi + 1 >= S.quiz.questions.length) { S.phase = 'end'; render(); broadcast(); save(); return; }
-      S.phase = 'scoreboard'; render(); broadcast(); save(); return;
+      // laatste vraag van een ronde met onthulling (bijv. de hele reclames)? Die eerst afspelen
+      const r = roundOf(S.qi);
+      if (r && roundOf(S.qi + 1) !== r && roundInfo(r).reveal && roundInfo(r).reveal.length) { showReplay(0); return; }
+      afterReveal(); return;
     }
+    if (S.phase === 'replay') { showReplay(S.replayIdx + 1); return; }
     if (S.phase === 'scoreboard') {
       if (S.qi + 1 >= S.quiz.questions.length) { S.phase = 'end'; render(); broadcast(); save(); return; }
       startQuestion(S.qi + 1); return;
