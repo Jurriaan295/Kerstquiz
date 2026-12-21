@@ -1,6 +1,6 @@
 // Gedeelde instellingen voor tv, telefoon en editor
 window.KQ = {
-  VERSION: '25',
+  VERSION: '26',
   PREFIX: 'kerstquiz26-',
   SYMBOLS: ['★', '❄', '🔔', '🎄'],
   COLORS: ['#d62839', '#1f6fd1', '#e0a400', '#1e9e4a'],
@@ -100,4 +100,76 @@ KQ.fullscreen = function () {
   if (document.fullscreenElement || document.webkitFullscreenElement) return;
   const f = d.requestFullscreen || d.webkitRequestFullscreen;
   if (f) try { const r = f.call(d, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+};
+
+// ---------- verbinding via een openbare MQTT-server (werkt ook op 4G/5G en andere wifi) ----------
+// tv luistert op alle servers; telefoon gebruikt de eerste die werkt
+KQ.BROKERS = window.KQ_BROKERS || ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+KQ.topic = code => 'kerstquiz26-jv7q/' + code;
+function kqEmitter(o) {
+  const h = {};
+  o.on = (ev, fn) => { (h[ev] = h[ev] || []).push(fn); return o; };
+  o.emit = (ev, x) => (h[ev] || []).forEach(fn => { try { fn(x); } catch (e) { console.error(e); } });
+  return o;
+}
+// tv-kant: onConn(conn) voor elke nieuwe telefoon/quizmaster
+KQ.relayHost = function (code, onConn, onStatus) {
+  const base = KQ.topic(code), conns = new Map();
+  const clients = KQ.BROKERS.map((url, bi) => {
+    const c = mqtt.connect(url, { reconnectPeriod: 3000, connectTimeout: 8000, clean: true, keepalive: 20 });
+    c.on('connect', () => { c.subscribe(base + '/tv', { qos: 0 }); onStatus && onStatus(bi, true); });
+    c.on('close', () => onStatus && onStatus(bi, false));
+    c.on('message', (topic, buf) => {
+      let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
+      if (!d || typeof d.from !== 'string') return;
+      const key = bi + ':' + d.from;
+      let conn = conns.get(key);
+      if (!conn) {
+        conn = kqEmitter({ open: true, relay: true });
+        conn.send = m => { if (conn.open) c.publish(base + '/c/' + d.from, JSON.stringify(m)); };
+        conn.close = () => { if (!conn.open) return; conn.open = false; conns.delete(key); conn.emit('close'); };
+        conns.set(key, conn);
+        onConn(conn);
+      }
+      conn.seen = Date.now();
+      if (d.m && d.m.t !== 'ping') conn.emit('data', d.m);
+    });
+    return c;
+  });
+  setInterval(() => { for (const conn of [...conns.values()]) if (Date.now() - conn.seen > 12000) conn.close(); }, 2000);
+  return { clients };
+};
+// telefoon-kant: geeft een verbinding terug met on('open'|'data'|'close'), send(), close()
+KQ.relayConnect = function (code) {
+  const base = KQ.topic(code), id = Math.random().toString(36).slice(2, 12);
+  const conn = kqEmitter({ open: false, relay: true });
+  let client = null, bi = 0, ping = null, closed = false, everOpen = false;
+  const tryBroker = () => {
+    if (closed) return;
+    const url = KQ.BROKERS[bi % KQ.BROKERS.length];
+    const c = client = mqtt.connect(url, { reconnectPeriod: 0, connectTimeout: 7000, clean: true, keepalive: 20 });
+    let ok = false;
+    c.on('connect', () => {
+      c.subscribe(base + '/c/' + id, { qos: 0 }, err => {
+        if (err || closed) return;
+        ok = true; everOpen = true; conn.open = true; conn.emit('open');
+        clearInterval(ping); ping = setInterval(() => conn.send({ t: 'ping' }), 3000);
+      });
+    });
+    c.on('message', (t, buf) => { let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; } conn.emit('data', d); });
+    let dead = false;
+    const fail = () => {
+      if (c !== client || dead) return;
+      dead = true;
+      clearInterval(ping);
+      try { c.end(true); } catch (e) {}
+      if (ok) { conn.open = false; ok = false; if (!closed) { closed = true; conn.emit('close'); } return; }
+      bi++; setTimeout(tryBroker, everOpen ? 1500 : 300); // volgende server proberen
+    };
+    c.on('error', fail); c.on('close', fail);
+  };
+  conn.send = m => { if (client && conn.open) client.publish(base + '/tv', JSON.stringify({ from: id, m })); };
+  conn.close = () => { closed = true; conn.open = false; clearInterval(ping); try { client && client.end(true); } catch (e) {} };
+  setTimeout(tryBroker, 0);
+  return conn;
 };

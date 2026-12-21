@@ -458,7 +458,7 @@
   }
 
   function renderLobby() {
-    const url = S.code && S.peer && S.peer.open ? joinUrl() : null;
+    const url = S.code && ((S.peer && S.peer.open) || (S.relayUp && S.relayUp.size)) ? joinUrl() : null;
     const T = teams();
     const list = el('div', { class: 'teamcols' }, [0, 1].map(t => el('div', { class: 'teamcol', style: 'border-color:' + T[t].color },
       el('div', { class: 'teamhead', style: 'background:' + T[t].color }, T[t].icon + ' ' + T[t].name),
@@ -839,6 +839,14 @@
     if (S.restored) toast('Vorig spel hersteld. Spelers worden automatisch opnieuw verbonden.', 7000);
     render();
     startPeer();
+    // telefoons en quizmaster verbinden via een openbare MQTT-server (werkt ook op 4G/5G en andere wifi)
+    S.relayUp = new Set();
+    try {
+      S.relay = KQ.relayHost(S.code, conn => {
+        conn.on('data', d => handle(conn, d));
+        conn.on('close', () => dropConn(conn));
+      }, (bi, ok) => { const was = S.relayUp.size; ok ? S.relayUp.add(bi) : S.relayUp.delete(bi); if (!!was !== !!S.relayUp.size && S.phase === 'lobby') render(); });
+    } catch (e) { console.error(e); }
     preloadNext();
     KQ.keepAwake();
     // volledig scherm: browsers staan dit alleen toe na een druk op een knop, dus bij de eerste toets/klik

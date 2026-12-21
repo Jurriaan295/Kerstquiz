@@ -17,32 +17,30 @@
   function waiting(t) { screen(el('div', { class: 'result wait' }, el('div', { class: 'big' }, '⏳'), el('h2', {}, t))); }
 
   function connect() {
-    clearTimeout(retry); waiting('Verbinden met de tv…');
-    if (!peer || peer.destroyed) {
-      peer = new Peer(KQ.peerOptions);
-      peer.on('open', openConn);
-      peer.on('error', err => {
-        if (err.type === 'peer-unavailable') {
-          if (joined) { waiting('Verbinding met de tv kwijt, opnieuw proberen…'); retry = setTimeout(openConn, 3000); }
-          else { screen(el('div', { class: 'result wait' }, el('div', { class: 'big' }, '📺'), el('h2', {}, 'Tv met code ' + code + ' nog niet gevonden'), el('p', {}, 'Staat de quiz al open op de tv? Ik probeer het steeds opnieuw.')), el('button', { class: 'btn ghost', onclick: () => { clearTimeout(retry); codeForm(); } }, 'Andere code invullen')); retry = setTimeout(openConn, 3000); }
-          return;
-        }
-        waiting('Verbindingsprobleem, opnieuw proberen…');
-        retry = setTimeout(() => { try { peer.destroy(); } catch (e) {} peer = null; connect(); }, 3000);
-      });
-      peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 1500); });
-    } else if (peer.open) openConn();
+    clearTimeout(retry);
+    if (!joined) waiting('Verbinden met de tv…');
+    openConn();
   }
   function openConn() {
-    if (conn) try { conn.close(); } catch (e) {}
-    const c = peer.connect(KQ.PREFIX + code, { reliable: true });
-    // geen antwoord binnen 8 s (tv net herladen)? opnieuw proberen
-    setTimeout(() => { if (c === conn && !c.open) { conn = null; try { c.close(); } catch (e) {} peer && peer.open ? openConn() : connect(); } }, 8000); conn = c;
-    c.on('open', () => c.send({ t: 'master' }));
-    c.on('data', d => { if (c === conn) onData(d); });
-    c.on('close', () => { if (c === conn && joined) { waiting('Verbinding met de tv kwijt, opnieuw proberen…'); retry = setTimeout(() => (peer && peer.open ? openConn() : connect()), 2000); } });
+    clearTimeout(retry);
+    if (conn) { const old = conn; conn = null; try { old.close(); } catch (e) {} }
+    const c = KQ.relayConnect(code); conn = c;
+    let got = false;
+    const first = () => ({ t: 'master' });
+    c.on('open', () => {
+      c.send(first());
+      // tv nog niet gevonden? blijf het proberen tot er antwoord komt
+      const iv = setInterval(() => {
+        if (c !== conn || got || !c.open) { clearInterval(iv); return; }
+        c.send(first()); if (!joined) waiting('Tv met code ' + code + ' nog niet gevonden… Staat de quiz open op de tv?');
+      }, 3000);
+    });
+    c.on('data', d => { got = true; if (c === conn) onData(d); });
+    c.on('close', () => { if (c === conn) lost(); });
   }
-  setInterval(() => { if (joined && Date.now() - lastSeen > 7000 && document.visibilityState === 'visible') { lastSeen = Date.now(); peer && peer.open ? openConn() : connect(); } }, 1000);
+
+  function lost() { if (joined) waiting('Verbinding met de tv kwijt, opnieuw proberen…'); clearTimeout(retry); retry = setTimeout(openConn, 2000); }
+  setInterval(() => { if (joined && Date.now() - lastSeen > 7000 && document.visibilityState === 'visible') { lastSeen = Date.now(); openConn(); } }, 1000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && joined && (!conn || !conn.open)) connect(); });
 
   let lastKey = '';

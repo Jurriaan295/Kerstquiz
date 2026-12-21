@@ -31,38 +31,30 @@
 
   function connect() {
     clearTimeout(retry);
-    waiting('Verbinden met de tv…');
-    if (!peer || peer.destroyed) {
-      peer = new Peer(KQ.peerOptions);
-      peer.on('open', openConn);
-      peer.on('error', err => {
-        if (err.type === 'peer-unavailable') {
-          if (joined) { waiting('Verbinding met de tv kwijt, opnieuw proberen…'); retry = setTimeout(openConn, 3000); }
-          else { params.delete('c'); joinForm('Geen tv gevonden met code ' + code + '. Klopt de code?'); }
-          return;
-        }
-        if (err.type === 'browser-incompatible') { joinForm('Deze browser werkt niet. Probeer Chrome of Safari.'); return; }
-        waiting('Verbindingsprobleem (' + err.type + '), opnieuw proberen…');
-        retry = setTimeout(() => { try { peer.destroy(); } catch (e) {} peer = null; connect(); }, 3000);
-      });
-      peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 1500); });
-    } else if (peer.open) openConn();
+    if (!joined) waiting('Verbinden met de tv…');
+    openConn();
   }
   function openConn() {
-    if (conn) try { conn.close(); } catch (e) {}
-    const c = peer.connect(KQ.PREFIX + code, { reliable: true });
-    // geen antwoord binnen 8 s (tv net herladen)? opnieuw proberen
-    setTimeout(() => { if (c === conn && !c.open) { conn = null; try { c.close(); } catch (e) {} peer && peer.open ? openConn() : connect(); } }, 8000);
-    conn = c;
-    c.on('open', () => c.send(who === 0 || who === 1 ? joinMsg() : { t: 'hello' }));
-    c.on('data', d => { if (c === conn) onData(d); });
+    clearTimeout(retry);
+    if (conn) { const old = conn; conn = null; try { old.close(); } catch (e) {} }
+    const c = KQ.relayConnect(code); conn = c;
+    let got = false;
+    const first = () => who === 0 || who === 1 ? joinMsg() : { t: 'hello' };
+    c.on('open', () => {
+      c.send(first());
+      // tv nog niet gevonden? blijf het proberen tot er antwoord komt
+      const iv = setInterval(() => {
+        if (c !== conn || got || !c.open) { clearInterval(iv); return; }
+        c.send(first()); if (!joined) waiting('Tv met code ' + code + ' nog niet gevonden… Staat de quiz open op de tv?');
+      }, 3000);
+    });
+    c.on('data', d => { got = true; if (c === conn) onData(d); });
     c.on('close', () => { if (c === conn) lost(); });
-    c.on('error', () => { if (c === conn) lost(); });
   }
+
   function lost() {
-    if (!joined) return;
-    waiting('Verbinding met de tv kwijt, opnieuw proberen…');
-    clearTimeout(retry); retry = setTimeout(() => (peer && peer.open ? openConn() : connect()), 2000);
+    if (joined) waiting('Verbinding met de tv kwijt, opnieuw proberen…');
+    clearTimeout(retry); retry = setTimeout(() => (openConn()), 2000);
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && joined && (!conn || !conn.open)) connect();
@@ -84,7 +76,7 @@
     if (!d.paused && ov) ov.remove();
   }
   // tv stuurt elke 2 s de stand; horen we >7 s niets, dan meteen opnieuw verbinden
-  setInterval(() => { if (joined && lastSeen && Date.now() - lastSeen > 7000 && document.visibilityState === 'visible') { lastSeen = Date.now(); lastKey = ''; peer && peer.open ? openConn() : connect(); } }, 1000);
+  setInterval(() => { if (joined && lastSeen && Date.now() - lastSeen > 7000 && document.visibilityState === 'visible') { lastSeen = Date.now(); lastKey = ''; openConn(); } }, 1000);
   setInterval(() => { const e = document.getElementById('startcd'); if (e && deadline) e.textContent = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); }, 200);
   // aftelbalk gelijk met de tv
   setInterval(() => { const b = document.getElementById('tbar'); if (!b || !last || !last.limit) return; const left = Math.max(0, deadline - Date.now()); b.style.width = (left / last.limit * 100) + '%'; const t = document.getElementById('tleft'); if (t) t.textContent = Math.ceil(left / 1000); }, 100);
