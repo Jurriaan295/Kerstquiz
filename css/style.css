@@ -187,3 +187,5 @@ body.editorbody { overflow: auto; background: #0d2a22; }
 .mbtns .wide { grid-column: 1 / -1; min-height: 84px; font-size: 24px; }
 .mbtns .btn.sure { background: #c0392b; }
 .mbtns .btn[disabled] { opacity: .35; }
+.media img.blurimg { filter: blur(2.6vmin); }
+.media img.blurimg.clear { filter: blur(0); }

@@ -214,6 +214,173 @@
    },
    "mediaFirst": true,
    "time": 15
+  },
+  {
+   "text": "🎅 Welke acteur zit er in dit kerstpak?",
+   "type": "multiple",
+   "options": [
+    "Kurt Russell",
+    "Mel Gibson",
+    "Jeff Bridges",
+    "Tim Allen"
+   ],
+   "correct": 1,
+   "time": 20,
+   "round": 4,
+   "media": {
+    "kind": "image",
+    "src": "https://image.tmdb.org/t/p/w1280/bWv6AlBqwT32fEXfeHgMGA7bEXw.jpg",
+    "blur": true
+   },
+   "fact": "Mel Gibson in Fatman (2020)"
+  },
+  {
+   "text": "🎅 Welke acteur zit er in dit kerstpak?",
+   "type": "multiple",
+   "options": [
+    "Sylvester Stallone",
+    "Bruce Willis",
+    "Arnold Schwarzenegger",
+    "Dolph Lundgren"
+   ],
+   "correct": 2,
+   "time": 20,
+   "round": 4,
+   "media": {
+    "kind": "image",
+    "src": "https://image.tmdb.org/t/p/w1280/bKSMwxUJFmKuVLjoPN9tjAEHxsU.jpg",
+    "blur": true
+   },
+   "fact": "Arnold Schwarzenegger in Jingle All the Way (1996)"
+  },
+  {
+   "text": "🎅 Welke acteur zit er in dit kerstpak?",
+   "type": "multiple",
+   "options": [
+    "Richard Attenborough",
+    "Anthony Hopkins",
+    "Michael Caine",
+    "Sean Connery"
+   ],
+   "correct": 0,
+   "time": 20,
+   "round": 4,
+   "media": {
+    "kind": "image",
+    "src": "https://image.tmdb.org/t/p/w1280/4z4HkuulxaNTzXaftv6sA773pxL.jpg",
+    "blur": true
+   },
+   "fact": "Richard Attenborough in Miracle on 34th Street (1994)"
+  },
+  {
+   "text": "🎅 Welke acteur zit er in dit kerstpak?",
+   "type": "multiple",
+   "options": [
+    "Eddie Murphy",
+    "Robin Williams",
+    "Mike Myers",
+    "Jim Carrey"
+   ],
+   "correct": 3,
+   "time": 20,
+   "round": 4,
+   "media": {
+    "kind": "image",
+    "src": "https://image.tmdb.org/t/p/w1280/sy0vo1cmpKqwPRiMUiJ45jyLsX7.jpg",
+    "blur": true
+   },
+   "fact": "Jim Carrey in How the Grinch Stole Christmas (2000)"
+  },
+  {
+   "text": "🎅 Welke acteur zit er in dit kerstpak?",
+   "type": "multiple",
+   "options": [
+    "Chevy Chase",
+    "Steve Martin",
+    "Leslie Nielsen",
+    "Bill Murray"
+   ],
+   "correct": 2,
+   "time": 20,
+   "round": 4,
+   "media": {
+    "kind": "image",
+    "src": "https://image.tmdb.org/t/p/w1280/ArbsS6ycHOyCBb5MZdQrhx3wF3w.jpg",
+    "blur": true
+   },
+   "fact": "Leslie Nielsen in Santa Who? (2000)"
+  },
+  {
+   "text": "🌍 Uit welk land komt deze kerstfiguur?",
+   "type": "multiple",
+   "options": [
+    "Rusland",
+    "Polen",
+    "Noorwegen",
+    "Canada"
+   ],
+   "correct": 0,
+   "time": 20,
+   "round": 5,
+   "media": {
+    "kind": "image",
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Ded_Moroz.jpg/960px-Ded_Moroz.jpg"
+   },
+   "fact": "Ded Moroz (Väterchen Frost) uit Rusland"
+  },
+  {
+   "text": "🌍 Uit welk land komt deze kerstfiguur?",
+   "type": "multiple",
+   "options": [
+    "Zweden",
+    "Finland",
+    "IJsland",
+    "Denemarken"
+   ],
+   "correct": 1,
+   "time": 20,
+   "round": 5,
+   "media": {
+    "kind": "image",
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Pukki_ja_muori.jpg/960px-Pukki_ja_muori.jpg"
+   },
+   "fact": "Joulupukki uit Finland"
+  },
+  {
+   "text": "🌍 Uit welk land komt deze kerstfiguur?",
+   "type": "multiple",
+   "options": [
+    "Oostenrijk",
+    "Duitsland",
+    "België",
+    "Zwitserland"
+   ],
+   "correct": 3,
+   "time": 20,
+   "round": 5,
+   "media": {
+    "kind": "image",
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/K%C3%BCssnachter_Samichlaus.jpg/960px-K%C3%BCssnachter_Samichlaus.jpg"
+   },
+   "fact": "Samichlaus uit Zwitserland"
+  },
+  {
+   "text": "🌍 Uit welk land komt deze kerstfiguur?",
+   "type": "multiple",
+   "options": [
+    "Oekraïne",
+    "Griekenland",
+    "Roemenië",
+    "Bulgarije"
+   ],
+   "correct": 0,
+   "time": 20,
+   "round": 5,
+   "media": {
+    "kind": "image",
+    "src": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Sviatyi_Mykolai%2C_Office_of_the_President_of_Ukraine_%28cropped%29.png"
+   },
+   "fact": "Svyatyi Mykolai uit Oekraïne"
   }
  ],
  "rounds": [
@@ -251,6 +418,18 @@
     }
    ],
    "anim": "rondes/ronde-3.webp",
+   "animMs": 5500
+  },
+  {
+   "title": "Kerstman-acteurs",
+   "anim": "rondes/ronde-4.webp",
+   "animMs": 5500,
+   "video": "rondes/ronde-4.mp4"
+  },
+  {
+   "title": "Kerst over de wereld",
+   "video": "rondes/ronde-5.mp4",
+   "anim": "rondes/ronde-5.webp",
    "animMs": 5500
   }
  ],

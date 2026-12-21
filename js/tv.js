@@ -329,7 +329,7 @@
     const st = Number(m.start) || 0, en = Number(m.end) || 0;
     if (m.kind === 'emoji') { box.append(el('div', { class: 'emojipic' }, m.text || '')); state.done = true; return box; }
     if (m.kind === 'image') {
-      const img = el('img', { alt: '' }); box.append(img); state.done = true;
+      const img = el('img', { alt: '', class: m.blur ? 'blurimg' : '' }); box.append(img); state.done = true;
       fileUrl(m).then(u => { if (u) { img.src = u; if (m.file) state.url = u; } });
       return box;
     }
@@ -591,6 +591,8 @@
     const limit = Number(q.time) || Number(S.quiz.defaultTime) || 20;
     S.limitMs = limit * 1000;
     document.querySelectorAll('.ans').forEach(a => a.style.opacity = '');
+    // wazige foto wordt tijdens de bedenktijd langzaam scherp
+    document.querySelectorAll('.blurimg').forEach(i => { i.style.transition = 'filter ' + Math.round(limit * 0.8) + 's linear'; i.classList.add('clear'); });
     const h = document.getElementById('qhint'); if (h) h.textContent = 'Kies je antwoord op je telefoon!';
     const t = document.querySelector('.timer');
     const tick = () => {
@@ -618,6 +620,7 @@
     }
     S.hist[S.qi] = [...S.answers].map(([pid, a]) => [pid, a.points]);
     S.phase = 'reveal';
+    document.querySelectorAll('.blurimg').forEach(i => { i.style.transition = 'filter .6s'; i.classList.add('clear'); });
     document.querySelectorAll('.ans').forEach((e, i) => {
       e.classList.add(i === correct ? 'right' : 'wrong');
       e.append(el('span', { class: 'cnt' }, counts[i] + '×'));
