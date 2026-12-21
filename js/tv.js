@@ -529,7 +529,13 @@
     let finished = false;
     S.roundFinished = false;
     const finish = S.roundFinish = () => { if (finished || S.phase !== 'round' || S.roundQi !== i) return; finished = S.roundFinished = true; title.classList.add('show'); bell(); S.roundTimer = setTimeout(() => { if (S.phase === 'round' && S.roundQi === i) startQuestion(i, true); }, 3500); };
-    if (info.video) {
+    if (info.anim) {
+      // bewegend plaatje i.p.v. video: werkt ook in de Firestick-app
+      const img = el('img', { class: 'roundanim', alt: '', src: info.anim + '?t=' + Date.now() });
+      img.addEventListener('error', finish);
+      box.append(img);
+      S.roundTimer = setTimeout(finish, (Number(info.animMs) || 5500) + 200);
+    } else if (info.video) {
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
       v.addEventListener('ended', finish);

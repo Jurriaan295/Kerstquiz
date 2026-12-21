@@ -219,11 +219,15 @@
  "rounds": [
   {
    "title": "Algemene kennis",
-   "video": "rondes/ronde-1.mp4"
+   "video": "rondes/ronde-1.mp4",
+   "anim": "rondes/ronde-1.webp",
+   "animMs": 5500
   },
   {
    "title": "Muziek",
-   "video": "rondes/ronde-2.mp4"
+   "video": "rondes/ronde-2.mp4",
+   "anim": "rondes/ronde-2.webp",
+   "animMs": 5500
   },
   {
    "title": "Reclames",
@@ -245,7 +249,9 @@
      "video": "reclames/reclame-04.mp4",
      "title": "McDonald's"
     }
-   ]
+   ],
+   "anim": "rondes/ronde-3.webp",
+   "animMs": 5500
   }
  ],
  "tvCode": "JVSS"
