@@ -520,6 +520,10 @@
   function roundInfo(r) { const a = Array.isArray(S.quiz.rounds) ? S.quiz.rounds : []; return Object.assign({ title: '', video: '' }, a[r - 1] || {}); }
   function needsRound(i) { const r = roundOf(i); return r > 0 && (i === 0 || roundOf(i - 1) !== r); }
 
+  function preloadAnims() {
+    S.animBlobs = S.animBlobs || {};
+    (S.quiz.rounds || []).forEach(r => { if (r.anim && !S.animBlobs[r.anim]) fetch(r.anim).then(x => x.ok ? x.blob() : null).then(b => { if (b) S.animBlobs[r.anim] = b; }).catch(() => {}); });
+  }
   function showRound(i) {
     stopMedia(); clearTimers();
     S.phase = 'round'; S.roundQi = i;
@@ -531,10 +535,14 @@
     const finish = S.roundFinish = () => { if (finished || S.phase !== 'round' || S.roundQi !== i) return; finished = S.roundFinished = true; title.classList.add('show'); bell(); S.roundTimer = setTimeout(() => { if (S.phase === 'round' && S.roundQi === i) startQuestion(i, true); }, 3500); };
     if (info.anim) {
       // bewegend plaatje i.p.v. video: werkt ook in de Firestick-app
-      const img = el('img', { class: 'roundanim', alt: '', src: info.anim + '?t=' + Date.now() });
+      // vooraf geladen (zie preloadAnims); een nieuwe blob-URL laat de animatie opnieuw beginnen
+      const blob = S.animBlobs && S.animBlobs[info.anim];
+      const img = el('img', { class: 'roundanim', alt: '' });
+      img.addEventListener('load', () => { clearTimeout(S.roundTimer); S.roundTimer = setTimeout(finish, (Number(info.animMs) || 5500) + 200); });
       img.addEventListener('error', finish);
+      img.src = blob ? URL.createObjectURL(blob) : info.anim + '?t=' + Date.now();
       box.append(img);
-      S.roundTimer = setTimeout(finish, (Number(info.animMs) || 5500) + 200);
+      S.roundTimer = setTimeout(finish, 20000); // vangnet als laden heel lang duurt
     } else if (info.video) {
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
@@ -853,7 +861,7 @@
         conn.on('close', () => dropConn(conn));
       }, (bi, ok) => { const was = S.relayUp.size; ok ? S.relayUp.add(bi) : S.relayUp.delete(bi); if (!!was !== !!S.relayUp.size && S.phase === 'lobby') render(); });
     } catch (e) { console.error(e); }
-    preloadNext();
+    preloadNext(); preloadAnims();
     KQ.keepAwake();
     // volledig scherm: browsers staan dit alleen toe na een druk op een knop, dus bij de eerste toets/klik
     KQ.fullscreen();
