@@ -415,7 +415,7 @@
           el('span', { class: 'tname', style: 'background:' + T[0].color }, T[0].name),
             el('span', { class: 'tname', style: 'background:' + T[1].color }, T[1].name))),
       el('div', { class: 'bar' },
-        el('button', { class: 'btn small ghost', onclick: fullscreen }, '⛶ Volledig scherm'),
+        KQ.inApp ? null : el('button', { class: 'btn small ghost', onclick: fullscreen }, '⛶ Volledig scherm'),
         el('span', { class: 'grow' }))
     );
     const cd = el('div', { class: 'introcd hidden' }, 'De quiz begint over ', el('b', { id: 'introcd' }, ''));
@@ -482,7 +482,7 @@
       ),
       el('div', { class: 'bar' },
         el('button', { class: 'btn small ghost', onclick: chime }, '🔊 Test geluid'),
-        el('button', { class: 'btn small ghost', onclick: fullscreen }, '⛶ Volledig scherm'),
+        KQ.inApp ? null : el('button', { class: 'btn small ghost', onclick: fullscreen }, '⛶ Volledig scherm'),
         autoBtn,
         S.players.size ? el('button', { class: 'btn small ghost', onclick: newGame }, 'Spelers wissen') : null,
         el('span', { class: 'grow' }),
@@ -819,7 +819,7 @@
   function bell() { try { [0, .35].forEach(t => { tone(1568, t, 1.2, .35); tone(2349, t, 1, .15); }); } catch (e) {} }
   function chime() { try { [1319, 1568, 2093].forEach((f, i) => tone(f, i * .12, .6)); } catch (e) {} }
   function fanfare() { try { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .16, .5, .3)); } catch (e) {} }
-  function fullscreen() { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); }
+  function fullscreen() { if (KQ.inApp) return; const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); }
 
   document.addEventListener('keydown', e => {
     if (S.introSwallow) return; // deze druk op OK startte alleen de intromuziek

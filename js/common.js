@@ -1,6 +1,6 @@
 // Gedeelde instellingen voor tv, telefoon en editor
 window.KQ = {
-  VERSION: '26',
+  VERSION: '27',
   PREFIX: 'kerstquiz26-',
   SYMBOLS: ['★', '❄', '🔔', '🎄'],
   COLORS: ['#d62839', '#1f6fd1', '#e0a400', '#1e9e4a'],
@@ -96,6 +96,7 @@ KQ.keepAwake = function () {
   get();
 };
 KQ.fullscreen = function () {
+  if (KQ.inApp) return; // Firestick-app is al volledig scherm
   const d = document.documentElement;
   if (document.fullscreenElement || document.webkitFullscreenElement) return;
   const f = d.requestFullscreen || d.webkitRequestFullscreen;
@@ -173,3 +174,6 @@ KQ.relayConnect = function (code) {
   setTimeout(tryBroker, 0);
   return conn;
 };
+
+KQ.inApp = /[?&]app=1/.test(location.search);
+if (KQ.inApp) document.documentElement.classList.add('inapp');
