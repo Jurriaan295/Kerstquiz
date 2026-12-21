@@ -400,8 +400,7 @@
         el('img', { src: S.quiz.introImage || 'img/vs.webp', alt: '' }),
         el('div', { class: 'introbar' },
           el('span', { class: 'tname', style: 'background:' + T[0].color }, T[0].name),
-          el('span', { class: 'introtitle' }, S.quiz.title || 'Kerst-quiz'),
-          el('span', { class: 'tname', style: 'background:' + T[1].color }, T[1].name))),
+            el('span', { class: 'tname', style: 'background:' + T[1].color }, T[1].name))),
       el('div', { class: 'bar' },
         el('button', { class: 'btn small ghost', onclick: fullscreen }, '⛶ Volledig scherm'),
         el('span', { class: 'grow' }))
