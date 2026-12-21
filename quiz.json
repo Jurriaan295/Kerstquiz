@@ -156,7 +156,9 @@
    "round": 3,
    "media": {
     "kind": "video",
-    "src": "reclames/fragment-01.mp4"
+    "src": "reclames/fragment-01.mp4",
+    "anim": "reclames/fragment-01.webp",
+    "audio": "reclames/fragment-01.mp3"
    },
    "mediaFirst": true,
    "time": 15
@@ -174,7 +176,9 @@
    "round": 3,
    "media": {
     "kind": "video",
-    "src": "reclames/fragment-02.mp4"
+    "src": "reclames/fragment-02.mp4",
+    "anim": "reclames/fragment-02.webp",
+    "audio": "reclames/fragment-02.mp3"
    },
    "mediaFirst": true,
    "time": 15
@@ -192,7 +196,9 @@
    "round": 3,
    "media": {
     "kind": "video",
-    "src": "reclames/fragment-03.mp4"
+    "src": "reclames/fragment-03.mp4",
+    "anim": "reclames/fragment-03.webp",
+    "audio": "reclames/fragment-03.mp3"
    },
    "mediaFirst": true,
    "time": 15
@@ -210,7 +216,9 @@
    "round": 3,
    "media": {
     "kind": "video",
-    "src": "reclames/fragment-04.mp4"
+    "src": "reclames/fragment-04.mp4",
+    "anim": "reclames/fragment-04.webp",
+    "audio": "reclames/fragment-04.mp3"
    },
    "mediaFirst": true,
    "time": 15
@@ -402,19 +410,27 @@
    "reveal": [
     {
      "video": "reclames/reclame-01.mp4",
-     "title": "Coca-Cola"
+     "title": "Coca-Cola",
+     "anim": "reclames/reclame-01.webp",
+     "audio": "reclames/reclame-01.mp3"
     },
     {
      "video": "reclames/reclame-02.mp4",
-     "title": "Albert Heijn"
+     "title": "Albert Heijn",
+     "anim": "reclames/reclame-02.webp",
+     "audio": "reclames/reclame-02.mp3"
     },
     {
      "video": "reclames/reclame-03.mp4",
-     "title": "Kellogg's"
+     "title": "Kellogg's",
+     "anim": "reclames/reclame-03.webp",
+     "audio": "reclames/reclame-03.mp3"
     },
     {
      "video": "reclames/reclame-04.mp4",
-     "title": "McDonald's"
+     "title": "McDonald's",
+     "anim": "reclames/reclame-04.webp",
+     "audio": "reclames/reclame-04.mp3"
     }
    ],
    "anim": "rondes/ronde-3.webp",

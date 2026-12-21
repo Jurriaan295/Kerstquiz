@@ -318,7 +318,18 @@
     try { if (m.yt) m.yt.destroy(); } catch (e) {}
     try { if (m.elm) { m.elm.pause(); m.elm.removeAttribute('src'); m.elm.load(); } } catch (e) {}
     if (m.url) URL.revokeObjectURL(m.url);
+    if (m.url2) URL.revokeObjectURL(m.url2);
     clearInterval(m.poll); clearInterval(m.cd);
+  }
+  // Firestick-app: video toont daar geen beeld, dus bewegend plaatje (webp) + los geluid (mp3)
+  function useAnim(m) { return KQ.inApp && m && m.anim && m.audio && !m.file; }
+  function animVideo(m, box, state) {
+    const a = document.createElement('audio'); a.preload = 'auto'; a.src = m.audio;
+    const img = el('img', { class: 'vidanim', alt: '' }); box.append(img);
+    const blobP = fetch(m.anim).then(r => r.ok ? r.blob() : null).catch(() => null);
+    let shown = false;
+    a.addEventListener('playing', () => { if (shown) return; shown = true; blobP.then(b => { const u = b ? URL.createObjectURL(b) : m.anim + '?t=' + Date.now(); if (b) state.url2 = u; img.src = u; }); });
+    return a;
   }
   function buildMedia(q, onEnd, onStart) {
     const m = q.media; if (!m || !m.kind) return null;
@@ -334,7 +345,8 @@
       return box;
     }
     if (m.kind === 'audio' || m.kind === 'video') {
-      const elm = document.createElement(m.kind === 'audio' ? 'audio' : 'video');
+      const anim = m.kind === 'video' && !m.hide && useAnim(m);
+      const elm = anim ? animVideo(m, box, state) : document.createElement(m.kind === 'audio' ? 'audio' : 'video');
       elm.preload = 'auto'; elm.playsInline = true; state.elm = elm;
       // bij een geluidsfragment eerst aftellen: "Luister naar het volgende geluidsfragment in 5, 4, 3, 2, 1"
       const countdown = m.kind === 'audio' || m.hide;
@@ -345,8 +357,9 @@
       elm.addEventListener('ended', ended);
       elm.addEventListener('playing', started);
       elm.addEventListener('error', () => { if (elm.getAttribute('src')) { toast('Kon media niet laden: ' + (m.name || m.src)); ended(); } });
-      fileUrl(m).then(u => { if (S.media !== state) return; if (!u) { ended(); return; } if (m.file) state.url = u; elm.src = u; });
-      if (m.kind === 'video' && !m.hide) box.append(elm);
+      if (!anim) fileUrl(m).then(u => { if (S.media !== state) return; if (!u) { ended(); return; } if (m.file) state.url = u; elm.src = u; });
+      if (anim) { /* plaatje staat al in box, audio onzichtbaar */ }
+      else if (m.kind === 'video' && !m.hide) box.append(elm);
       else {
         const cover = el('div', { class: 'cover' }, el('span', {}, '🎵'));
         box.append(el('div', { class: 'ytwrap' }, cover), elm); elm.style.display = 'none';
@@ -714,15 +727,17 @@
     if (k >= list.length) { afterReveal(); return; }
     S.phase = 'replay'; S.replayIdx = k;
     const item = list[k];
-    const v = document.createElement('video');
-    v.playsInline = true; v.preload = 'auto'; v.src = item.video;
-    S.media = { elm: v, done: false };
+    const st = { done: false }, holder = el('div', { class: 'vidholder' });
+    let v;
+    if (useAnim(item)) v = animVideo(item, holder, st);
+    else { v = document.createElement('video'); v.playsInline = true; v.preload = 'auto'; v.src = item.video; holder.append(v); }
+    st.elm = v; S.media = st;
     v.addEventListener('ended', () => { if (S.phase === 'replay' && S.replayIdx === k) S.roundTimer = setTimeout(() => { if (S.phase === 'replay' && S.replayIdx === k) showReplay(k + 1); }, 1500); });
     v.addEventListener('error', () => { toast('Kon reclame niet laden: ' + item.video); });
     v.play().catch(() => toast('Druk op OK om de reclame te starten'));
     const cap = el('div', { class: 'replaycap' }, el('small', {}, 'Het antwoord (' + (k + 1) + ' van ' + list.length + ')'), item.title || '');
     $screen.replaceChildren(
-      el('div', { class: 'roundbox' }, v, cap),
+      el('div', { class: 'roundbox' }, holder, cap),
       el('div', { class: 'bar' }, el('span', { class: 'hint' }, 'De hele reclames'), el('span', { class: 'grow' }),
         primary(k + 1 < list.length ? 'Volgende reclame ▶' : 'Verder ▶', next)));
     broadcast(); save();
