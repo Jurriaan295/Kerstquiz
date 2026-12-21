@@ -13,7 +13,7 @@
   const S = {
     code: null, quiz: null, peer: null,
     players: new Map(),  // pid -> {name, score, conn, online, last, prevRank}
-    qi: -1, phase: 'intro', open: false, openAt: 0,
+    qi: -1, phase: 'lobby', open: false, openAt: 0,
     answers: new Map(),  // pid -> {a, ms}
     timer: null, auto: localStorage.getItem('kq_auto') !== '0', autoTimer: null, autoLeft: 0,
     media: null
@@ -35,7 +35,7 @@
       if (!g || Date.now() - g.ts > 12 * 3600e3) return false;
       S.code = g.code;
       for (const [pid, p] of g.players) S.players.set(pid, { name: p.name, score: p.score, team: p.team, online: false, last: 0 });
-      if (g.phase === 'lobby' || g.phase === 'intro' || g.phase === 'end' || g.qi < 0) { S.phase = 'intro'; return true; }
+      if (g.phase === 'lobby' || g.phase === 'intro' || g.phase === 'end' || g.qi < 0) { S.phase = 'lobby'; return true; }
       S.qi = g.phase === 'question' ? g.qi - 1 : g.qi; // ook 'round': qi is dan nog de vorige vraag
       S.phase = 'scoreboard';
       return true;
@@ -45,7 +45,7 @@
     stopMedia(); clearTimers();
     localStorage.removeItem('kq_game');
     S.players.forEach(p => { if (p.conn) try { p.conn.close(); } catch (e) {} });
-    S.players.clear(); S.qi = -1; S.phase = 'intro';
+    S.players.clear(); S.qi = -1; S.phase = 'lobby';
     render(); save(); preloadNext();
   }
 
@@ -204,7 +204,7 @@
       const a = S.answers.get(pid);
       send(p, Object.assign(base, { phase: 'reveal', answered: !!a, correct: !!(a && a.ok), points: a ? a.points : 0, qi: S.qi, total: S.quiz.questions.length }));
     } else {
-      send(p, Object.assign(base, { phase: S.phase }, S.phase === 'lobby' && S.startAt ? { endsIn: Math.max(0, S.startAt - Date.now()), starting: true } : {}));
+      send(p, Object.assign(base, { phase: S.phase }, S.phase === 'intro' && S.introEndAt ? { endsIn: Math.max(0, S.introEndAt - Date.now()), starting: true } : {}));
     }
   }
   function broadcast() { for (const pid of S.players.keys()) sendState(pid); }
@@ -405,39 +405,42 @@
         el('button', { class: 'btn small ghost', onclick: fullscreen }, '⛶ Volledig scherm'),
         el('span', { class: 'grow' }))
     );
-    clearTimeout(S.introTimer);
-    // intromuziek; als die afgelopen is gaat het vanzelf naar de inschrijving
+    const cd = el('div', { class: 'introcd hidden' }, 'De quiz begint over ', el('b', { id: 'introcd' }, ''));
+    document.querySelector('.intro').append(cd);
+    clearTimeout(S.introTimer); clearInterval(S.introTick);
+    // intromuziek met aftellen; als die afgelopen is begint de quiz vanzelf
+    const startCount = ms => {
+      S.introEndAt = Date.now() + ms; cd.classList.remove('hidden'); broadcast();
+      const tick = () => { const e = document.getElementById('introcd'); if (e) e.textContent = Math.max(0, Math.ceil((S.introEndAt - Date.now()) / 1000)); };
+      tick(); S.introTick = setInterval(tick, 200);
+      S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, ms);
+    };
     const src = S.quiz.introMusic === undefined ? 'media/intro.mp3' : S.quiz.introMusic;
-    if (!src) { S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, 20000); return; }
+    if (!src) { startCount(26000); return; }
     const a = S.introAudio || (S.introAudio = new Audio());
     a.src = src; a.currentTime = 0;
-    a.onended = () => { if (S.phase === 'intro') S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, 800); };
     const hint = el('div', { class: 'presshint hidden' }, '▶ Druk op OK om te beginnen');
     document.querySelector('.intro').append(hint);
-    const start = () => a.play().then(() => hint.classList.add('hidden')).catch(() => {
+    const begin = () => startCount(Math.round(((isFinite(a.duration) && a.duration > 3 ? a.duration : 26) - a.currentTime) * 1000) + 500);
+    const start = () => a.play().then(() => { hint.classList.add('hidden'); if (a.readyState >= 1) begin(); else a.addEventListener('loadedmetadata', begin, { once: true }); }).catch(() => {
       // browser blokkeert geluid tot er een knop is ingedrukt: wacht op de eerste druk op OK
       hint.classList.remove('hidden');
       const go = () => { S.introSwallow = true; setTimeout(() => { S.introSwallow = false; }, 300); document.removeEventListener('keydown', go, true); document.removeEventListener('pointerdown', go, true); if (S.phase === 'intro') { a.currentTime = 0; start(); } };
       document.addEventListener('keydown', go, true); document.addEventListener('pointerdown', go, true);
     });
-    a.onerror = () => { if (S.phase === 'intro') S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, 20000); };
+    a.onerror = () => { if (S.phase === 'intro' && !S.introEndAt) { hint.classList.add('hidden'); startCount(26000); } };
+    S.introEndAt = 0;
     start();
   }
 
-  // zodra beide spelers gekozen hebben: 15 s aftellen en dan vanzelf starten
+  // zodra beide spelers ingelogd zijn: naar het openingsscherm (VS + muziek + aftellen)
   function checkAutoStart() {
+    if (S.phase !== 'lobby') { clearTimeout(S.goIntro); S.goIntro = 0; return; }
     const ready = [0, 1].every(t => [...S.players.values()].some(p => p.team === t && p.online));
-    if (S.phase !== 'lobby') { clearInterval(S.startTick); S.startAt = 0; return; }
-    if (ready && !S.startAt) {
-      S.startAt = Date.now() + 15000;
-      S.startTick = setInterval(() => {
-        if (S.phase !== 'lobby') { clearInterval(S.startTick); S.startAt = 0; return; }
-        const left = Math.ceil((S.startAt - Date.now()) / 1000);
-        const e = document.getElementById('startcd'); if (e) e.textContent = Math.max(0, left);
-        if (left <= 0) { clearInterval(S.startTick); S.startAt = 0; chime(); next(); }
-      }, 250);
-      broadcast(); render();
-    } else if (!ready && S.startAt) { clearInterval(S.startTick); S.startAt = 0; broadcast(); render(); }
+    if (ready && !S.goIntro) {
+      chime(); render();
+      S.goIntro = setTimeout(() => { S.goIntro = 0; if (S.phase === 'lobby') next(); }, 2000);
+    } else if (!ready && S.goIntro) { clearTimeout(S.goIntro); S.goIntro = 0; render(); }
   }
 
   function renderLobby() {
@@ -460,7 +463,7 @@
           el('div', { class: 'sub', style: 'margin-top:1vh' }, S.quiz.questions.length + ' vragen · ' + S.players.size + ' speler' + (S.players.size === 1 ? '' : 's')),
           list,
           noTeam.length ? el('div', { class: 'hint', style: 'margin-top:1vh' }, 'Nog team kiezen: ' + noTeam.map(p => p.name).join(', ')) : null,
-          S.startAt ? el('div', { class: 'startcd' }, 'Het spel begint over ', el('b', { id: 'startcd' }, Math.max(0, Math.ceil((S.startAt - Date.now()) / 1000)))) : null
+          S.goIntro ? el('div', { class: 'startcd' }, 'Iedereen is er! Daar gaan we…') : null
         )
       ),
       el('div', { class: 'bar' },
@@ -469,7 +472,7 @@
         autoBtn,
         S.players.size ? el('button', { class: 'btn small ghost', onclick: newGame }, 'Spelers wissen') : null,
         el('span', { class: 'grow' }),
-        primary('Start de quiz ▶', () => { chime(); next(); })
+        el('button', { class: 'btn small ghost', onclick: () => { chime(); next(); } }, 'Nu starten ▶')
       )
     );
   }
@@ -693,10 +696,10 @@
   }
 
   function next() {
-    if (S.phase === 'intro') { if (S.introAudio) S.introAudio.pause(); S.phase = 'lobby'; render(); save(); checkAutoStart(); return; }
+    if (S.phase === 'intro') { if (S.introAudio) S.introAudio.pause(); clearTimeout(S.introTimer); clearInterval(S.introTick); S.introEndAt = 0; if (!S.quiz.questions.length) return; S.players.forEach(p => { p.score = 0; p.last = 0; }); startQuestion(0); return; }
     if (S.phase === 'round') { startQuestion(S.roundQi, true); return; }
     clearTimers();
-    if (S.phase === 'lobby') { if (!S.quiz.questions.length) return; S.players.forEach(p => { p.score = 0; p.last = 0; }); startQuestion(0); return; }
+    if (S.phase === 'lobby') { clearTimeout(S.goIntro); S.goIntro = 0; S.phase = 'intro'; render(); save(); broadcast(); return; }
     if (S.phase === 'question') { if (!S.open) openAnswers(); else endQuestion(); return; }
     if (S.phase === 'reveal') {
       stopMedia();
@@ -733,7 +736,7 @@
     if (['Enter', ' ', 'MediaPlayPause', 'MediaFastForward'].includes(e.key) || e.keyCode === 179 || e.keyCode === 228) {
       const f = document.activeElement;
       if (f && f.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return; // knop handelt het zelf af
-      e.preventDefault(); next();
+      e.preventDefault(); if (S.phase === 'lobby') return; next();
     }
     if (e.key === 'ArrowDown' && S.autoTimer) { clearInterval(S.autoTimer); S.autoTimer = null; toast('Automatisch doorgaan gepauzeerd'); }
   });
@@ -752,6 +755,6 @@
     KQ.fullscreen();
     ['keydown', 'pointerdown'].forEach(ev => document.addEventListener(ev, () => KQ.fullscreen(), true));
     setInterval(broadcast, 2000); // telefoons die een bericht misten lopen zo weer gelijk
-    KQ.watchVersion(() => ['intro', 'lobby', 'end'].includes(S.phase));
+    KQ.watchVersion(() => ['lobby', 'end'].includes(S.phase));
   })();
 })();

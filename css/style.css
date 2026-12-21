@@ -168,3 +168,5 @@ body.editorbody { overflow: auto; background: #0d2a22; }
 .replaycap small { display: block; font-size: 2.4vmin; opacity: .8; font-weight: normal; }
 .presshint { position: absolute; top: 4vmin; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 1.5vmin 4vmin; border-radius: 3vmin; font-size: 4vmin; font-weight: bold; animation: pulse 1.2s ease-in-out infinite alternate; }
 @keyframes pulse { to { transform: translateX(-50%) scale(1.06); } }
+.introcd { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 1.2vmin 3vmin; border-radius: 2vmin; font-size: 4.5vmin; font-weight: bold; text-shadow: 0 .3vmin .6vmin #000; white-space: nowrap; }
+.introcd b { color: #ffd34d; display: inline-block; min-width: 1.4em; text-align: center; }

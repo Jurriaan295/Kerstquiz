@@ -108,7 +108,7 @@
     if (d.phase === 'pickteam') { pickTeam(d); return; }
     if (d.phase === 'lobby' || d.phase === 'intro') {
       const t = teamOf(d);
-      screen(status(d), el('div', { class: 'result wait', style: t ? 'background:' + t.color : '' }, el('div', { class: 'big' }, t ? t.icon : '🎅'), el('h2', {}, 'Hoi ' + d.name + '!'), d.starting ? el('p', { style: 'font-size:22px;font-weight:bold' }, 'Het spel begint over ', el('span', { id: 'startcd' }, '15')) : el('p', {}, 'Wachten op de andere speler…')),
+      screen(status(d), el('div', { class: 'result wait', style: t ? 'background:' + t.color : '' }, el('div', { class: 'big' }, t ? t.icon : '🎅'), el('h2', {}, 'Hoi ' + d.name + '!'), d.starting ? el('p', { style: 'font-size:22px;font-weight:bold' }, 'De quiz begint over ', el('span', { id: 'startcd' }, '')) : el('p', {}, d.phase === 'intro' ? 'Kijk naar de tv!' : 'Wachten op de andere speler…')),
         el('button', { class: 'btn ghost', style: 'margin-top:12px', onclick: () => { who = null; localStorage.removeItem('kq_who'); lastKey = ''; conn && conn.open && conn.send({ t: 'hello' }); } }, 'Ik ben iemand anders'));
       return;
     }
