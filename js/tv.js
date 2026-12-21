@@ -51,11 +51,13 @@
 
   // ---------- netwerk ----------
   function startPeer() {
-    const fixed = String(S.quiz && S.quiz.tvCode || '').toUpperCase().replace(/[^A-Z]/g, '');
-    if (fixed && (S.idTries || 0) < 6) S.code = fixed;
+    // vaste code, zodat de quizmaster-bladwijzer altijd werkt
+    const fixed = String(S.quiz && S.quiz.tvCode || 'JVSS').toUpperCase().replace(/[^A-Z]/g, '');
+    if (fixed) S.code = fixed;
     if (!S.code) S.code = KQ.newCode(4);
     const peer = new Peer(KQ.PREFIX + S.code, KQ.peerOptions);
     S.peer = peer;
+    window.addEventListener('pagehide', () => { try { peer.destroy(); } catch (e) {} }, { once: true });
     peer.on('open', () => { save(); render(); });
     peer.on('connection', conn => {
       conn.on('data', d => handle(conn, d));
@@ -67,7 +69,7 @@
       if (err.type === 'unavailable-id') {
         peer.destroy();
         // vaste code nog bezet (bijv. net herladen)? een paar keer opnieuw proberen, daarna een willekeurige code
-        if (fixed && S.code === fixed && (S.idTries = (S.idTries || 0) + 1) < 6) { setTimeout(startPeer, 5000); return; }
+        if (fixed) { S.idTries = (S.idTries || 0) + 1; render(); setTimeout(startPeer, 3000); return; }
         S.code = KQ.newCode(4); S.players.clear(); startPeer(); return;
       }
       if (err.type === 'peer-unavailable') return;
@@ -466,7 +468,7 @@
     $screen.append(
       el('div', { class: 'lobby' },
         el('div', { class: 'qrbox' },
-          url ? qrImg(url) : el('div', { style: 'width:42vmin;height:42vmin;display:flex;align-items:center;justify-content:center;font-size:3vmin' }, 'Verbinden…'),
+          url ? qrImg(url) : el('div', { style: 'width:42vmin;height:42vmin;display:flex;align-items:center;justify-content:center;font-size:3vmin' }, S.idTries ? 'Even geduld, de tv maakt verbinding… (' + S.idTries + ')' : 'Verbinden…'),
           el('div', { class: 'code' }, S.code || '····')
         ),
         el('div', {},

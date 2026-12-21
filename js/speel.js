@@ -51,6 +51,8 @@
   function openConn() {
     if (conn) try { conn.close(); } catch (e) {}
     const c = peer.connect(KQ.PREFIX + code, { reliable: true });
+    // geen antwoord binnen 8 s (tv net herladen)? opnieuw proberen
+    setTimeout(() => { if (c === conn && !c.open) { conn = null; try { c.close(); } catch (e) {} peer && peer.open ? openConn() : connect(); } }, 8000);
     conn = c;
     c.on('open', () => c.send(who === 0 || who === 1 ? joinMsg() : { t: 'hello' }));
     c.on('data', d => { if (c === conn) onData(d); });

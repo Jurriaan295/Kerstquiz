@@ -24,7 +24,7 @@
       peer.on('error', err => {
         if (err.type === 'peer-unavailable') {
           if (joined) { waiting('Verbinding met de tv kwijt, opnieuw proberen…'); retry = setTimeout(openConn, 3000); }
-          else codeForm('Geen tv gevonden met code ' + code + '. Klopt de code?');
+          else { screen(el('div', { class: 'result wait' }, el('div', { class: 'big' }, '📺'), el('h2', {}, 'Tv met code ' + code + ' nog niet gevonden'), el('p', {}, 'Staat de quiz al open op de tv? Ik probeer het steeds opnieuw.')), el('button', { class: 'btn ghost', onclick: () => { clearTimeout(retry); codeForm(); } }, 'Andere code invullen')); retry = setTimeout(openConn, 3000); }
           return;
         }
         waiting('Verbindingsprobleem, opnieuw proberen…');
@@ -35,7 +35,9 @@
   }
   function openConn() {
     if (conn) try { conn.close(); } catch (e) {}
-    const c = peer.connect(KQ.PREFIX + code, { reliable: true }); conn = c;
+    const c = peer.connect(KQ.PREFIX + code, { reliable: true });
+    // geen antwoord binnen 8 s (tv net herladen)? opnieuw proberen
+    setTimeout(() => { if (c === conn && !c.open) { conn = null; try { c.close(); } catch (e) {} peer && peer.open ? openConn() : connect(); } }, 8000); conn = c;
     c.on('open', () => c.send({ t: 'master' }));
     c.on('data', d => { if (c === conn) onData(d); });
     c.on('close', () => { if (c === conn && joined) { waiting('Verbinding met de tv kwijt, opnieuw proberen…'); retry = setTimeout(() => (peer && peer.open ? openConn() : connect()), 2000); } });
