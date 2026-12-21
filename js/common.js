@@ -1,6 +1,6 @@
 // Gedeelde instellingen voor tv, telefoon en editor
 window.KQ = {
-  VERSION: '23',
+  VERSION: '24',
   PREFIX: 'kerstquiz26-',
   SYMBOLS: ['★', '❄', '🔔', '🎄'],
   COLORS: ['#d62839', '#1f6fd1', '#e0a400', '#1e9e4a'],

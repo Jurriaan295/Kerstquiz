@@ -77,6 +77,9 @@
     lastKey = key; last = d;
     if (d.phase !== 'question') sentFor = -1;
     render(d);
+    let ov = document.getElementById('pauseov');
+    if (d.paused && !ov) document.body.append(el('div', { class: 'pauseov', id: 'pauseov' }, el('div', {}, '⏸'), el('b', {}, 'Pauze'), el('small', {}, 'Even wachten, de quizmaster heeft gepauzeerd')));
+    if (!d.paused && ov) ov.remove();
   }
   // tv stuurt elke 2 s de stand; horen we >7 s niets, dan meteen opnieuw verbinden
   setInterval(() => { if (joined && lastSeen && Date.now() - lastSeen > 7000 && document.visibilityState === 'visible') { lastSeen = Date.now(); lastKey = ''; peer && peer.open ? openConn() : connect(); } }, 1000);

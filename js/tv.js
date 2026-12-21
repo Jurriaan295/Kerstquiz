@@ -16,7 +16,7 @@
     qi: -1, phase: 'lobby', open: false, openAt: 0,
     answers: new Map(),  // pid -> {a, ms}
     timer: null, auto: localStorage.getItem('kq_auto') !== '0', autoTimer: null, autoLeft: 0,
-    media: null
+    media: null, hist: {}, masters: new Set(), paused: false
   };
 
   function toast(t, ms) {
@@ -27,13 +27,13 @@
   // ---------- opslaan / herstellen ----------
   function save() {
     const players = [...S.players].map(([pid, p]) => [pid, { name: p.name, score: p.score, team: p.team }]);
-    localStorage.setItem('kq_game', JSON.stringify({ code: S.code, ts: Date.now(), qi: S.qi, phase: S.phase, players }));
+    localStorage.setItem('kq_game', JSON.stringify({ code: S.code, ts: Date.now(), qi: S.qi, phase: S.phase, players, hist: S.hist }));
   }
   function restore() {
     try {
       const g = JSON.parse(localStorage.getItem('kq_game') || 'null');
       if (!g || Date.now() - g.ts > 12 * 3600e3) return false;
-      S.code = g.code;
+      S.code = g.code; S.hist = g.hist || {};
       for (const [pid, p] of g.players) S.players.set(pid, { name: p.name, score: p.score, team: p.team, online: false, last: 0 });
       if (g.phase === 'lobby' || g.phase === 'intro' || g.phase === 'end' || g.qi < 0) { S.phase = 'lobby'; return true; }
       S.qi = g.phase === 'question' ? g.qi - 1 : g.qi; // ook 'round': qi is dan nog de vorige vraag
@@ -45,12 +45,14 @@
     stopMedia(); clearTimers();
     localStorage.removeItem('kq_game');
     S.players.forEach(p => { if (p.conn) try { p.conn.close(); } catch (e) {} });
-    S.players.clear(); S.qi = -1; S.phase = 'lobby';
+    S.players.clear(); S.qi = -1; S.phase = 'lobby'; S.hist = {}; if (S.paused) resume();
     render(); save(); preloadNext();
   }
 
   // ---------- netwerk ----------
   function startPeer() {
+    const fixed = String(S.quiz && S.quiz.tvCode || '').toUpperCase().replace(/[^A-Z]/g, '');
+    if (fixed && (S.idTries || 0) < 6) S.code = fixed;
     if (!S.code) S.code = KQ.newCode(4);
     const peer = new Peer(KQ.PREFIX + S.code, KQ.peerOptions);
     S.peer = peer;
@@ -62,7 +64,12 @@
     });
     peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000));
     peer.on('error', err => {
-      if (err.type === 'unavailable-id') { peer.destroy(); S.code = KQ.newCode(4); S.players.clear(); startPeer(); return; }
+      if (err.type === 'unavailable-id') {
+        peer.destroy();
+        // vaste code nog bezet (bijv. net herladen)? een paar keer opnieuw proberen, daarna een willekeurige code
+        if (fixed && S.code === fixed && (S.idTries = (S.idTries || 0) + 1) < 6) { setTimeout(startPeer, 5000); return; }
+        S.code = KQ.newCode(4); S.players.clear(); startPeer(); return;
+      }
       if (err.type === 'peer-unavailable') return;
       if (err.type === 'browser-incompatible') { toast('Deze browser ondersteunt geen WebRTC. Probeer Silk/Chrome of een laptop.', 20000); return; }
       toast('Verbinding: ' + err.type + ' — even geduld…');
@@ -72,6 +79,7 @@
     });
   }
   function dropConn(conn) {
+    S.masters.delete(conn);
     for (const p of S.players.values()) if (p.conn === conn) { p.online = false; p.conn = null; }
     if (S.phase === 'lobby') { render(); checkAutoStart(); }
   }
@@ -79,6 +87,8 @@
 
   function handle(conn, d) {
     if (!d || typeof d !== 'object') return;
+    if (d.t === 'master') { conn.master = true; S.masters.add(conn); sendMaster(conn); return; }
+    if (d.t === 'cmd') { if (conn.master) masterCmd(String(d.c || '')); return; }
     if (d.t === 'hello') {
       const T = teams();
       try { conn.send({ t: 'state', phase: 'pickplayer', teams: T.map(x => ({ name: x.name, color: x.color, icon: x.icon, player: x.player })) }); } catch (e) {}
@@ -117,7 +127,7 @@
     }
     if (d.t === 'answer') {
       const pid = conn.pid; if (!pid || !S.players.has(pid)) return;
-      if (S.phase !== 'question' || !S.open || d.qi !== S.qi || S.answers.has(pid)) return;
+      if (S.phase !== 'question' || !S.open || S.paused || d.qi !== S.qi || S.answers.has(pid)) return;
       const a = Number(d.a); const n = KQ.options(S.quiz.questions[S.qi]).length;
       if (!(a >= 0 && a < n)) return;
       S.answers.set(pid, { a, ms: Date.now() - S.openAt });
@@ -190,13 +200,13 @@
   function sendState(pid) {
     const p = S.players.get(pid); if (!p) return;
     const T = teams();
-    const base = { t: 'state', name: p.name, score: p.score, rank: rankOf(pid), players: S.players.size, title: S.quiz && S.quiz.title, teams: T.map(x => ({ name: x.name, color: x.color, icon: x.icon, player: x.player })), team: p.team };
+    const base = { t: 'state', paused: S.paused || undefined, name: p.name, score: p.score, rank: rankOf(pid), players: S.players.size, title: S.quiz && S.quiz.title, teams: T.map(x => ({ name: x.name, color: x.color, icon: x.icon, player: x.player })), team: p.team };
     if (p.team !== 0 && p.team !== 1) { send(p, Object.assign(base, { phase: 'pickteam' })); return; }
     if (S.phase === 'end') { const ts = teamScores(); base.teamScores = ts.score; }
     if (S.phase === 'round') { const r = roundOf(S.roundQi); send(p, Object.assign(base, { phase: 'round', round: r, roundTitle: roundInfo(r).title })); return; }
     if (S.phase === 'question') {
       const q = S.quiz.questions[S.qi];
-      send(p, Object.assign(base, { phase: 'question', qi: S.qi, total: S.quiz.questions.length, n: KQ.options(q).length, opts: KQ.options(q), type: q.type, answered: S.answers.has(pid), open: S.open, endsIn: S.open ? Math.max(0, S.openAt + S.limitMs - Date.now()) : null, limit: S.open ? S.limitMs : null }));
+      send(p, Object.assign(base, { phase: 'question', qi: S.qi, total: S.quiz.questions.length, n: KQ.options(q).length, opts: KQ.options(q), type: q.type, answered: S.answers.has(pid), open: S.open, endsIn: S.open ? Math.max(0, S.openAt + S.limitMs - (S.paused ? S.pausedAt : Date.now())) : null, limit: S.open ? S.limitMs : null }));
     } else if (S.phase === 'replay') {
       const list = roundInfo(roundOf(S.qi)).reveal || [];
       send(p, Object.assign(base, { phase: 'replay', title: (list[S.replayIdx] || {}).title || '', idx: S.replayIdx + 1, count: list.length }));
@@ -207,10 +217,10 @@
       send(p, Object.assign(base, { phase: S.phase }, S.phase === 'intro' && S.introEndAt ? { endsIn: Math.max(0, S.introEndAt - Date.now()), starting: true } : {}));
     }
   }
-  function broadcast() { for (const pid of S.players.keys()) sendState(pid); }
+  function broadcast() { for (const pid of S.players.keys()) sendState(pid); for (const c of S.masters) sendMaster(c); }
 
   // ---------- timers ----------
-  function clearTimers() { clearTimeout(S.roundTimer); clearInterval(S.timer); S.timer = null; clearInterval(S.autoTimer); S.autoTimer = null; clearTimeout(S.openDelay); }
+  function clearTimers() { S.autoTick = null; clearTimeout(S.roundTimer); clearInterval(S.timer); S.timer = null; clearInterval(S.autoTimer); S.autoTimer = null; clearTimeout(S.openDelay); }
   function autoAdvance(sec, $label) {
     clearInterval(S.autoTimer); S.autoTimer = null;
     if (!S.auto) { if ($label) $label.textContent = ''; return; }
@@ -219,7 +229,7 @@
       if ($label) $label.textContent = 'Automatisch verder over ' + S.autoLeft + ' s';
       if (S.autoLeft-- <= 0) { clearInterval(S.autoTimer); S.autoTimer = null; next(); }
     };
-    tick(); S.autoTimer = setInterval(tick, 1000);
+    S.autoTick = tick; tick(); S.autoTimer = setInterval(tick, 1000);
   }
 
   // ---------- media ----------
@@ -344,6 +354,7 @@
           draw(); tone(880, 0, .15, .2);
           state.cd = setInterval(() => {
             if (S.media !== state) { clearInterval(state.cd); return; }
+            if (S.paused) return;
             n--;
             if (n > 0) { draw(); tone(880, 0, .15, .2); return; }
             clearInterval(state.cd); tone(1760, 0, .3, .25);
@@ -415,6 +426,7 @@
       tick(); S.introTick = setInterval(tick, 200);
       S.introTimer = setTimeout(() => { if (S.phase === 'intro') next(); }, ms);
     };
+    S.introStartCount = startCount;
     const src = S.quiz.introMusic === undefined ? 'media/intro.mp3' : S.quiz.introMusic;
     if (!src) { startCount(26000); return; }
     const a = S.introAudio || (S.introAudio = new Audio());
@@ -513,7 +525,8 @@
     const title = el('div', { class: 'roundtitle' }, el('small', {}, 'Ronde ' + r), info.title || '');
     const box = el('div', { class: 'roundbox' });
     let finished = false;
-    const finish = () => { if (finished || S.phase !== 'round' || S.roundQi !== i) return; finished = true; title.classList.add('show'); bell(); S.roundTimer = setTimeout(() => { if (S.phase === 'round' && S.roundQi === i) startQuestion(i, true); }, 3500); };
+    S.roundFinished = false;
+    const finish = S.roundFinish = () => { if (finished || S.phase !== 'round' || S.roundQi !== i) return; finished = S.roundFinished = true; title.classList.add('show'); bell(); S.roundTimer = setTimeout(() => { if (S.phase === 'round' && S.roundQi === i) startQuestion(i, true); }, 3500); };
     if (info.video) {
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
@@ -569,7 +582,7 @@
       if (t) t.textContent = left;
       if (left <= 0) endQuestion();
     };
-    tick(); S.timer = setInterval(tick, 250);
+    S.qTick = tick; tick(); S.timer = setInterval(tick, 250);
     broadcast();
   }
   function endQuestion() {
@@ -587,6 +600,7 @@
       a.points = a.ok ? Math.round(500 + 500 * Math.max(0, 1 - a.ms / S.limitMs)) : 0;
       const p = S.players.get(pid); if (p) { p.score += a.points; p.last = a.points; }
     }
+    S.hist[S.qi] = [...S.answers].map(([pid, a]) => [pid, a.points]);
     S.phase = 'reveal';
     document.querySelectorAll('.ans').forEach((e, i) => {
       e.classList.add(i === correct ? 'right' : 'wrong');
@@ -696,6 +710,7 @@
   }
 
   function next() {
+    if (S.paused) { resume(); return; }
     if (S.phase === 'intro') { if (S.introAudio) S.introAudio.pause(); clearTimeout(S.introTimer); clearInterval(S.introTick); S.introEndAt = 0; if (!S.quiz.questions.length) return; S.players.forEach(p => { p.score = 0; p.last = 0; }); startQuestion(0); return; }
     if (S.phase === 'round') { startQuestion(S.roundQi, true); return; }
     clearTimers();
@@ -713,6 +728,79 @@
       if (S.qi + 1 >= S.quiz.questions.length) { S.phase = 'end'; render(); broadcast(); save(); return; }
       startQuestion(S.qi + 1); return;
     }
+  }
+
+  // ---------- quizmaster (pauze, terug, opnieuw) ----------
+  function curIdx() { return S.phase === 'round' ? S.roundQi : ['question', 'reveal', 'replay', 'scoreboard', 'end'].includes(S.phase) ? S.qi : -1; }
+  function sendMaster(c) {
+    if (!c || !c.open || !S.quiz) return;
+    const i = curIdx(), q = S.quiz.questions[i], T = teams(), ts = teamScores();
+    const opts = q ? KQ.options(q) : [];
+    const correct = q ? (q.type === 'truefalse' ? (q.correct === 1 ? 1 : 0) : Number(q.correct) || 0) : -1;
+    const online = [...S.players.values()].filter(p => p.online && (p.team === 0 || p.team === 1));
+    try { c.send({ t: 'mstate', phase: S.phase, paused: S.paused, cur: i, total: S.quiz.questions.length, round: q ? roundOf(i) : 0,
+      text: q ? q.text : '', answer: q ? opts[correct] : '', open: S.open, answered: S.answers.size, online: online.map(p => p.name),
+      teams: T.map((x, k) => ({ name: x.name, color: x.color, score: ts.score[k] })),
+      hasMedia: !!(q && q.media && ['youtube', 'audio', 'video'].includes(q.media.kind)) }); } catch (e) {}
+  }
+  function pause() {
+    if (S.paused || ['lobby', 'end'].includes(S.phase)) return;
+    S.paused = true; S.pausedAt = Date.now();
+    clearInterval(S.timer); clearInterval(S.autoTimer); clearTimeout(S.openDelay); clearTimeout(S.roundTimer);
+    clearTimeout(S.introTimer); clearInterval(S.introTick);
+    S.wasPlaying = [...document.querySelectorAll('video, audio'), S.introAudio].filter(m => m && !m.paused);
+    S.wasPlaying.forEach(m => m.pause());
+    try { if (S.media && S.media.yt && S.media.yt.yt) S.media.yt.yt.pauseVideo(); } catch (e) {}
+    document.body.append(el('div', { class: 'pauseov', id: 'pauseov' }, el('div', {}, '⏸'), el('b', {}, 'Pauze')));
+    broadcast();
+  }
+  function resume() {
+    if (!S.paused) return;
+    const dt = Date.now() - S.pausedAt;
+    S.paused = false;
+    const ov = document.getElementById('pauseov'); if (ov) ov.remove();
+    (S.wasPlaying || []).forEach(m => m.play().catch(() => {})); S.wasPlaying = [];
+    try { if (S.media && S.media.yt && S.media.yt.yt && S.media.yt.started) S.media.yt.yt.playVideo(); } catch (e) {}
+    if (S.phase === 'question') {
+      if (S.open) { S.openAt += dt; S.timer = setInterval(S.qTick, 250); }
+      else {
+        const q = S.quiz.questions[S.qi];
+        const playable = q.media && ['youtube', 'audio', 'video'].includes(q.media.kind);
+        S.openDelay = setTimeout(openAnswers, !playable || (S.media && S.media.done) ? 2000 : 60000);
+      }
+    } else if ((S.phase === 'reveal' || S.phase === 'scoreboard') && S.autoTick) S.autoTimer = setInterval(S.autoTick, 1000);
+    else if (S.phase === 'intro' && S.introEndAt && S.introStartCount) S.introStartCount(Math.max(1000, S.introEndAt - S.pausedAt));
+    else if (S.phase === 'round') {
+      const i = S.roundQi;
+      if (S.roundFinished) S.roundTimer = setTimeout(() => { if (S.phase === 'round' && S.roundQi === i) startQuestion(i, true); }, 2000);
+      else S.roundTimer = setTimeout(() => S.roundFinish && S.roundFinish(), 12000);
+    } else if (S.phase === 'replay') {
+      const k = S.replayIdx, v = S.media && S.media.elm;
+      if (v && v.ended) S.roundTimer = setTimeout(() => { if (S.phase === 'replay' && S.replayIdx === k) showReplay(k + 1); }, 1500);
+    }
+    broadcast();
+  }
+  // punten van vraag i en later weer intrekken, en vraag i opnieuw spelen
+  function goTo(i) {
+    if (!S.quiz.questions[i]) return;
+    if (S.paused) { S.paused = false; const ov = document.getElementById('pauseov'); if (ov) ov.remove(); S.wasPlaying = []; }
+    if (S.introAudio) S.introAudio.pause(); clearTimeout(S.introTimer); clearInterval(S.introTick); S.introEndAt = 0;
+    for (const k of Object.keys(S.hist)) if (Number(k) >= i) {
+      for (const [pid, pts] of S.hist[k]) { const p = S.players.get(pid); if (p) p.score = Math.max(0, p.score - pts); }
+      delete S.hist[k];
+    }
+    S.players.forEach(p => { p.last = 0; });
+    startQuestion(i, true);
+  }
+  function masterCmd(c) {
+    const i = curIdx();
+    if (c === 'pause') { S.paused ? resume() : pause(); }
+    else if (c === 'next') { if (S.paused) resume(); next(); }
+    else if (c === 'restart') { if (i >= 0) goTo(i); }
+    else if (c === 'back') { if (i >= 0) goTo(Math.max(0, i - 1)); }
+    else if (c === 'replay') { if (S.paused) resume(); replayMedia(); }
+    else if (c === 'newgame') newGame();
+    broadcast();
   }
 
   // ---------- geluid ----------
