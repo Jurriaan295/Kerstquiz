@@ -535,7 +535,7 @@
 
   function preloadAnims() {
     S.animBlobs = S.animBlobs || {};
-    (S.quiz.rounds || []).forEach(r => { if (r.anim && !S.animBlobs[r.anim]) fetch(r.anim).then(x => x.ok ? x.blob() : null).then(b => { if (b) S.animBlobs[r.anim] = b; }).catch(() => {}); });
+    (S.quiz.rounds || []).forEach(r => { if (r.anim && !S.animBlobs[r.anim]) fetch(r.anim + '?v=' + KQ.VERSION).then(x => x.ok ? x.blob() : null).then(b => { if (b) S.animBlobs[r.anim] = b; }).catch(() => {}); });
   }
   function showRound(i) {
     stopMedia(); clearTimers();

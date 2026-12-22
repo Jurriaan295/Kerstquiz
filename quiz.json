@@ -396,21 +396,21 @@
  "rounds": [
   {
    "title": "Algemene kennis",
-   "video": "rondes/ronde-1.mp4",
-   "anim": "rondes/ronde-1.webp",
+   "video": "rondes/bord-1.mp4",
+   "anim": "rondes/bord-1.webp",
    "animMs": 7200,
-   "audio": "rondes/ronde-1.mp3"
+   "audio": "rondes/bord-1.mp3"
   },
   {
    "title": "Muziek",
-   "video": "rondes/ronde-2.mp4",
-   "anim": "rondes/ronde-2.webp",
+   "video": "rondes/bord-2.mp4",
+   "anim": "rondes/bord-2.webp",
    "animMs": 7200,
-   "audio": "rondes/ronde-2.mp3"
+   "audio": "rondes/bord-2.mp3"
   },
   {
    "title": "Reclames",
-   "video": "rondes/ronde-3.mp4",
+   "video": "rondes/bord-3.mp4",
    "reveal": [
     {
      "video": "reclames/reclame-01.mp4",
@@ -437,23 +437,23 @@
      "audio": "reclames/reclame-04.mp3"
     }
    ],
-   "anim": "rondes/ronde-3.webp",
+   "anim": "rondes/bord-3.webp",
    "animMs": 7200,
-   "audio": "rondes/ronde-3.mp3"
+   "audio": "rondes/bord-3.mp3"
   },
   {
    "title": "Kerstman-acteurs",
-   "anim": "rondes/ronde-4.webp",
+   "anim": "rondes/bord-4.webp",
    "animMs": 7200,
-   "video": "rondes/ronde-4.mp4",
-   "audio": "rondes/ronde-4.mp3"
+   "video": "rondes/bord-4.mp4",
+   "audio": "rondes/bord-4.mp3"
   },
   {
    "title": "Kerst over de wereld",
-   "video": "rondes/ronde-5.mp4",
-   "anim": "rondes/ronde-5.webp",
+   "video": "rondes/bord-5.mp4",
+   "anim": "rondes/bord-5.webp",
    "animMs": 7200,
-   "audio": "rondes/ronde-5.mp3"
+   "audio": "rondes/bord-5.mp3"
   }
  ],
  "tvCode": "JVSS"
