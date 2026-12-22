@@ -195,3 +195,6 @@ body.editorbody { overflow: auto; background: #0d2a22; }
 .media img.vidanim { width: 100%; height: 100%; object-fit: contain; }
 .vidholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
 .vidholder video, .vidholder img { width: 100%; height: 100%; object-fit: contain; }
+.brand { flex: none; font-size: 2.6vmin; font-weight: bold; color: #ffd24a; letter-spacing: .05em; text-shadow: 0 .3vmin .6vmin rgba(0,0,0,.6); margin: -1vh 0 1vh; }
+.pbrand { position: relative; z-index: 2; font-size: 14px; margin: 0; padding: 8px 16px 0; }
+.pbrand + .phone { min-height: calc(100vh - 30px); }
