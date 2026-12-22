@@ -398,13 +398,15 @@
    "title": "Algemene kennis",
    "video": "rondes/ronde-1.mp4",
    "anim": "rondes/ronde-1.webp",
-   "animMs": 5500
+   "animMs": 7200,
+   "audio": "rondes/ronde-1.mp3"
   },
   {
    "title": "Muziek",
    "video": "rondes/ronde-2.mp4",
    "anim": "rondes/ronde-2.webp",
-   "animMs": 5500
+   "animMs": 7200,
+   "audio": "rondes/ronde-2.mp3"
   },
   {
    "title": "Reclames",
@@ -436,19 +438,22 @@
     }
    ],
    "anim": "rondes/ronde-3.webp",
-   "animMs": 5500
+   "animMs": 7200,
+   "audio": "rondes/ronde-3.mp3"
   },
   {
    "title": "Kerstman-acteurs",
    "anim": "rondes/ronde-4.webp",
-   "animMs": 5500,
-   "video": "rondes/ronde-4.mp4"
+   "animMs": 7200,
+   "video": "rondes/ronde-4.mp4",
+   "audio": "rondes/ronde-4.mp3"
   },
   {
    "title": "Kerst over de wereld",
    "video": "rondes/ronde-5.mp4",
    "anim": "rondes/ronde-5.webp",
-   "animMs": 5500
+   "animMs": 7200,
+   "audio": "rondes/ronde-5.mp3"
   }
  ],
  "tvCode": "JVSS"

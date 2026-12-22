@@ -545,13 +545,13 @@
     const box = el('div', { class: 'roundbox' });
     let finished = false;
     S.roundFinished = false;
-    const finish = S.roundFinish = () => { if (finished || S.phase !== 'round' || S.roundQi !== i) return; finished = S.roundFinished = true; title.classList.add('show'); bell(); S.roundTimer = setTimeout(() => { if (S.phase === 'round' && S.roundQi === i) startQuestion(i, true); }, 3500); };
+    const finish = S.roundFinish = () => { if (finished || S.phase !== 'round' || S.roundQi !== i) return; finished = S.roundFinished = true; title.classList.add('show'); if (!info.audio) bell(); S.roundTimer = setTimeout(() => { if (S.phase === 'round' && S.roundQi === i) startQuestion(i, true); }, 3500); };
     if (info.anim) {
       // bewegend plaatje i.p.v. video: werkt ook in de Firestick-app
       // vooraf geladen (zie preloadAnims); een nieuwe blob-URL laat de animatie opnieuw beginnen
       const blob = S.animBlobs && S.animBlobs[info.anim];
       const img = el('img', { class: 'roundanim', alt: '' });
-      img.addEventListener('load', () => { clearTimeout(S.roundTimer); S.roundTimer = setTimeout(finish, (Number(info.animMs) || 5500) + 200); });
+      img.addEventListener('load', () => { if (info.audio) { try { const a = new Audio(info.audio); S.roundAudio = a; a.play().catch(() => {}); } catch (e) {} } clearTimeout(S.roundTimer); S.roundTimer = setTimeout(finish, (Number(info.animMs) || 5500) + 200); });
       img.addEventListener('error', finish);
       img.src = blob ? URL.createObjectURL(blob) : info.anim + '?t=' + Date.now();
       box.append(img);
@@ -567,7 +567,7 @@
     } else setTimeout(finish, 300);
     box.append(title);
     $screen.replaceChildren(box, el('div', { class: 'bar' }, el('span', { class: 'grow' }), primary('Start ronde ' + r + ' ▶', () => startQuestion(i, true))));
-    bell();
+    if (!info.audio) bell();
     broadcast(); save();
     preloadNext();
   }
@@ -579,6 +579,7 @@
 
   function startQuestion(i, skipRound) {
     if (!skipRound && needsRound(i)) { showRound(i); return; }
+    if (S.roundAudio) { try { S.roundAudio.pause(); } catch (e) {} S.roundAudio = null; }
     clearTimeout(S.roundTimer);
     stopMedia(); clearTimers();
     S.qi = i; S.phase = 'question'; S.open = false; S.answers = new Map();
