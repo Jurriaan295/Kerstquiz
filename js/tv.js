@@ -605,7 +605,7 @@
     S.limitMs = limit * 1000;
     document.querySelectorAll('.ans').forEach(a => a.style.opacity = '');
     // wazige foto wordt tijdens de bedenktijd langzaam scherp
-    document.querySelectorAll('.blurimg').forEach(i => { i.style.transition = 'filter ' + Math.round(limit * 0.8) + 's linear'; i.classList.add('clear'); });
+    document.querySelectorAll('.blurimg').forEach(i => { i.style.transition = 'filter 6s ease-out'; i.classList.add('clear'); });
     const h = document.getElementById('qhint'); if (h) h.textContent = 'Kies je antwoord op je telefoon!';
     const t = document.querySelector('.timer');
     const tick = () => {
