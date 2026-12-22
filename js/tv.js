@@ -616,6 +616,9 @@
         const frac = Math.max(0, Math.min(1, (S.openAt + S.limitMs - Date.now()) / S.limitMs));
         t.style.setProperty('--p', (frac * 360).toFixed(1) + 'deg');
         t.classList.toggle('urgent', left <= 5);
+        // tikkend klokje in de laatste 5 seconden
+        if (left <= 5 && left > 0 && left !== S.lastTick && !S.paused) { S.lastTick = left; try { tone(left % 2 ? 1700 : 1300, 0, .06, .45); tone(left % 2 ? 1700 : 1300, .5, .05, .25); } catch (e) {} }
+        if (left > 5) S.lastTick = 0;
       }
       if (left <= 0) endQuestion();
     };
