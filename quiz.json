@@ -5,12 +5,14 @@
   {
    "name": "Team Jildou",
    "color": "#d62839",
-   "icon": "🎅"
+   "icon": "🎅",
+   "winImage": "img/winnaar-jildou.jpg"
   },
   {
    "name": "Team Siemen",
    "color": "#1f6fd1",
-   "icon": "⛪"
+   "icon": "⛪",
+   "winImage": "img/winnaar-siemen.jpg"
   }
  ],
  "questions": [

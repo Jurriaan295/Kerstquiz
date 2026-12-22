@@ -198,3 +198,7 @@ body.editorbody { overflow: auto; background: #0d2a22; }
 .brand { flex: none; text-align: center; font-size: 4.2vmin; font-weight: bold; color: #ffd24a; letter-spacing: .05em; text-shadow: 0 .3vmin .6vmin rgba(0,0,0,.6); margin: -1vh 0 1vh; }
 .pbrand { position: relative; z-index: 2; font-size: 18px; margin: 0; padding: 8px 16px 0; }
 .pbrand + .phone { min-height: calc(100vh - 30px); }
+
+.winbox { flex: 1; position: relative; min-height: 0; border-radius: 2vmin; overflow: hidden; background: #000; animation: pop .6s ease-out; box-shadow: 0 1vmin 4vmin rgba(0,0,0,.6); }
+.winphoto { width: 100%; height: 100%; object-fit: contain; display: block; }
+.wover { position: absolute; left: 0; right: 0; bottom: 0; padding: 3vh 2vw; text-align: center; background: linear-gradient(transparent, rgba(0,0,0,.8)); }

@@ -701,6 +701,24 @@
     const cols = ['#e0a400', '#9aa7b0', '#b86b2e'];
     const T = teams(), ts = teamScores();
     const win = ts.score[0] === ts.score[1] ? -1 : ts.score[0] > ts.score[1] ? 0 : 1;
+    const wimg = win >= 0 && T[win].winImage;
+    if (wimg) {
+      // winnaarsfoto groot in beeld; ontbreekt de foto, dan de VS-foto
+      const img = el('img', { class: 'winphoto', alt: '' });
+      img.addEventListener('error', () => { img.onerror = null; img.src = S.quiz.introImage || 'img/vs.webp'; }, { once: true });
+      img.src = wimg;
+      $screen.append(
+        el('div', { class: 'winbox' }, img,
+          el('div', { class: 'wover' },
+            el('div', { class: 'wtitle' }, '🏆 ' + T[win].name + ' wint!'),
+            el('div', { class: 'wscore' },
+              el('span', { style: 'color:' + lighten(T[0].color) }, T[0].name + ' ' + ts.score[0]),
+              ' – ',
+              el('span', { style: 'color:' + lighten(T[1].color) }, ts.score[1] + ' ' + T[1].name)))),
+        el('div', { class: 'bar' }, el('span', { class: 'grow' }), primary('Nieuw spel', newGame, ''))
+      );
+      fanfare(); return;
+    }
     $screen.append(
       el('div', { class: 'winner', style: 'background-image:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)),url(' + (S.quiz.introImage || 'img/vs.webp') + ')' },
         el('div', { class: 'wtitle' }, win < 0 ? '🤝 Gelijkspel!' : '🏆 ' + T[win].name + ' wint!'),
