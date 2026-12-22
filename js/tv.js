@@ -610,7 +610,12 @@
     const t = document.querySelector('.timer');
     const tick = () => {
       const left = Math.max(0, Math.ceil((S.openAt + S.limitMs - Date.now()) / 1000));
-      if (t) t.textContent = left;
+      if (t) {
+        t.textContent = left;
+        const frac = Math.max(0, Math.min(1, (S.openAt + S.limitMs - Date.now()) / S.limitMs));
+        t.style.setProperty('--p', (frac * 360).toFixed(1) + 'deg');
+        t.classList.toggle('urgent', left <= 5);
+      }
       if (left <= 0) endQuestion();
     };
     S.qTick = tick; tick(); S.timer = setInterval(tick, 250);

@@ -42,7 +42,9 @@ button { font-family: inherit; cursor: pointer; }
 .qhead { display: flex; justify-content: space-between; align-items: center; font-size: 3vmin; opacity: .9; }
 .qtext { background: #fff; color: #102a20; border-radius: 2vmin; padding: 2.2vmin 3vmin; font-size: 5vmin; font-weight: bold; text-align: center; margin: 1.5vh 0; box-shadow: 0 .8vmin 0 rgba(0,0,0,.3); }
 .qmid { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4vw; min-height: 0; position: relative; }
-.timer { width: 16vmin; height: 16vmin; border-radius: 50%; background: #8b1020; border: .8vmin solid #ffd24a; display: flex; align-items: center; justify-content: center; font-size: 7vmin; font-weight: bold; flex: none; }
+.timer { --p: 360deg; width: 24vmin; height: 24vmin; border-radius: 50%; background: radial-gradient(circle, #8b1020 62%, transparent 63%), conic-gradient(#ffd24a var(--p), rgba(255,255,255,.18) 0); box-shadow: 0 0 3vmin rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; font-size: 11vmin; font-weight: 900; flex: none; text-shadow: 0 .4vmin .8vmin rgba(0,0,0,.6); }
+.timer.urgent { background: radial-gradient(circle, #d0102a 62%, transparent 63%), conic-gradient(#fff var(--p), rgba(255,255,255,.18) 0); animation: tpulse .5s ease-in-out infinite alternate; }
+@keyframes tpulse { to { transform: scale(1.08); } }
 .answered { text-align: center; font-size: 3vmin; flex: none; }
 .answered b { display: block; font-size: 8vmin; }
 .media { flex: 1; height: 100%; max-height: 46vh; display: flex; align-items: center; justify-content: center; position: relative; min-width: 0; }
