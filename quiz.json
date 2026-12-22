@@ -391,6 +391,78 @@
     "src": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Sviatyi_Mykolai%2C_Office_of_the_President_of_Ukraine_%28cropped%29.png"
    },
    "fact": "Svyatyi Mykolai uit Oekraïne"
+  },
+  {
+   "text": "In welk land begint het kerstseizoen al in september?",
+   "type": "multiple",
+   "options": [
+    "Mexico",
+    "De Filipijnen",
+    "Italië",
+    "Brazilië"
+   ],
+   "correct": 1,
+   "time": 20,
+   "round": 6,
+   "media": {
+    "kind": "emoji",
+    "text": "📅🎄"
+   },
+   "fact": "Op de Filipijnen begint Kerst met de 'ber-maanden': vanaf 1 september klinkt overal kerstmuziek."
+  },
+  {
+   "text": "In welk land vieren ze Kerst midden in de zomer?",
+   "type": "multiple",
+   "options": [
+    "Canada",
+    "IJsland",
+    "Australië",
+    "Japan"
+   ],
+   "correct": 2,
+   "time": 20,
+   "round": 6,
+   "media": {
+    "kind": "emoji",
+    "text": "☀️🏖️🎅"
+   },
+   "fact": "In Australië is het in december zomer: veel mensen vieren Kerst met een barbecue of op het strand."
+  },
+  {
+   "text": "In welk land vieren ze Kerst op 7 januari?",
+   "type": "multiple",
+   "options": [
+    "Armenië",
+    "Denemarken",
+    "Rusland",
+    "Griekenland"
+   ],
+   "correct": 2,
+   "time": 20,
+   "round": 6,
+   "media": {
+    "kind": "emoji",
+    "text": "🗓️ 7 januari"
+   },
+   "fact": "In Rusland valt Kerst op 7 januari (oude kalender). Instinker: Armenië viert het op 6 januari."
+  },
+  {
+   "text": "In welk land heeft de Kerstman de postcode H0H 0H0?",
+   "type": "multiple",
+   "options": [
+    "Verenigde Staten",
+    "Canada",
+    "Engeland",
+    "Finland"
+   ],
+   "correct": 1,
+   "time": 20,
+   "round": 6,
+   "media": {
+    "kind": "emoji",
+    "text": "✉️ H0H 0H0"
+   },
+   "fact": "De Canadese post bezorgt brieven aan de Kerstman op H0H 0H0, en kinderen krijgen zelfs antwoord."
   }
  ],
  "rounds": [
@@ -454,6 +526,13 @@
    "anim": "rondes/bord-5.webp",
    "animMs": 7200,
    "audio": "rondes/bord-5.mp3"
+  },
+  {
+   "title": "Kerst vieren in andere landen",
+   "video": "rondes/bord-6.mp4",
+   "anim": "rondes/bord-6.webp",
+   "audio": "rondes/bord-6.mp3",
+   "animMs": 7200
   }
  ],
  "tvCode": "JVSS"
